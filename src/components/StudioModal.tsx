@@ -115,6 +115,9 @@ export function StudioModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, config.templateId]);
 
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
     if (!isOpen) {
       audioEngine.stopAll();
@@ -123,7 +126,7 @@ export function StudioModal({
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         audioEngine.stopAll();
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener('keydown', handleKey);
@@ -133,7 +136,7 @@ export function StudioModal({
       window.removeEventListener('keydown', handleKey);
       document.body.style.overflow = '';
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen || !canvasRef.current) return;

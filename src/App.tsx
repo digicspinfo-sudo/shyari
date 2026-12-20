@@ -17,7 +17,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AuthModal } from './components/AuthModal';
 import { BrandEmblem, BrandWordmark } from './components/BrandLogo';
 import { FrameCardPreview } from './components/FrameCardPreview';
@@ -198,6 +198,7 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
 
   const notify = (message: string) => setToast(message);
+  const handleCloseStudio = useCallback(() => setStudioOpen(false), []);
 
   useEffect(() => {
     if (!toast) return;
@@ -1309,7 +1310,7 @@ export default function App() {
           onChange={setStudioConfig}
           onProfileChange={handleProfileChange}
           onSave={handleSaveFrame}
-          onClose={() => setStudioOpen(false)}
+          onClose={handleCloseStudio}
           onNotify={notify}
         />
       )}

@@ -20,6 +20,7 @@ class ShayariAudioEngine {
   private stepIndex = 0;
   private isMuted = true;
   private volume = 0.8;
+  private activationToken = 0;
   private listeners = new Set<(playing: boolean) => void>();
 
   public subscribe(cb: (playing: boolean) => void): () => void {
@@ -310,24 +311,28 @@ class ShayariAudioEngine {
     this.stepTimer = window.setInterval(tick, stepMs);
   }
 
+  private startPlaybackNow(ctx: AudioContext, track: SoundTrack) {
+    if (this.isMuted || !this.masterGain) return;
+    this.masterGain.gain.cancelScheduledValues(ctx.currentTime);
+    this.masterGain.gain.setTargetAtTime(Math.max(0.05, this.volume * 0.85), ctx.currentTime, 0.025);
+    this.startDrone(track);
+    this.startLoop(track);
+    this.emit();
+  }
+
   private async activateTrack(track: SoundTrack) {
+    const token = ++this.activationToken;
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain) return;
-    if (ctx.state === 'suspended') {
+    if (ctx.state !== 'running') {
       try {
         await ctx.resume();
       } catch {
         // ignore if blocked
       }
     }
-    if (this.isMuted || !this.masterGain) return;
-    this.masterGain.gain.cancelScheduledValues(ctx.currentTime);
-    this.masterGain.gain.setValueAtTime(Math.max(0.05, this.volume * 0.85), ctx.currentTime);
-    // Instant audible confirmation bell
-    this.triggerTempleBell(track.style === 'christmas-bells' ? 1.25 : 1.05);
-    this.startDrone(track);
-    this.startLoop(track);
-    this.emit();
+    if (token !== this.activationToken || this.isMuted || !this.masterGain) return;
+    this.startPlaybackNow(ctx, track);
   }
 
   public playTrack(track: SoundTrack) {
@@ -336,7 +341,13 @@ class ShayariAudioEngine {
       this.emit();
       return;
     }
-    void this.activateTrack(track);
+    const ctx = this.ensureContext();
+    if (ctx && ctx.state === 'running') {
+      this.activationToken += 1;
+      this.startPlaybackNow(ctx, track);
+    } else {
+      void this.activateTrack(track);
+    }
   }
 
   public setMuted(muted: boolean, track?: SoundTrack) {
@@ -344,6 +355,7 @@ class ShayariAudioEngine {
     if (track) this.currentTrack = track;
 
     if (muted) {
+      this.activationToken += 1;
       if (this.ctx && this.masterGain) {
         this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);
         this.masterGain.gain.setValueAtTime(0, this.ctx.currentTime);
@@ -355,7 +367,13 @@ class ShayariAudioEngine {
     }
 
     if (this.currentTrack) {
-      void this.activateTrack(this.currentTrack);
+      const ctx = this.ensureContext();
+      if (ctx && ctx.state === 'running') {
+        this.activationToken += 1;
+        this.startPlaybackNow(ctx, this.currentTrack);
+      } else {
+        void this.activateTrack(this.currentTrack);
+      }
     }
   }
 
@@ -367,6 +385,7 @@ class ShayariAudioEngine {
   }
 
   public stopAll() {
+    this.activationToken += 1;
     this.clearLoop();
     this.stopDrone();
     if (this.ctx && this.masterGain) {
