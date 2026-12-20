@@ -10,6 +10,7 @@ import {
   ImagePlus,
   Lock,
   Music2,
+  Play,
   RotateCcw,
   Scissors,
   Share2,
@@ -20,13 +21,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  HANUMAN_SONGS,
-  SoundTrack,
-  getDefaultTrackForTemplate,
-  getSuggestedTracks,
-} from '../data/soundTracks';
+import { ChangeEvent, useEffect, useRef, useState } from 'react';
 import { ACCENT_SWATCHES, BACKGROUNDS, FRAME_STYLES } from '../data/templates';
 import {
   AspectRatioId,
@@ -35,11 +30,7 @@ import {
   StudioConfig,
   UserProfile,
 } from '../types';
-import {
-  CustomAudioClip,
-  PlaybackSnapshot,
-  audioEngine,
-} from '../utils/audioEngine';
+import { PlaybackSnapshot, audioEngine } from '../utils/audioEngine';
 import {
   exportCanvasAsPngBlob,
   getCanvasDimensions,
@@ -47,7 +38,9 @@ import {
   recordAnimatedStatusVideo,
   renderFrameToCanvas,
   slugifyFilename,
+  triggerBlobDownload,
 } from '../utils/canvasRenderer';
+import { ActiveSong, formatTimeSec } from '../utils/songLibrary';
 import { readImageFileAsDataUrl } from '../utils/storage';
 import { SoundControlBar } from './SoundControlBar';
 
@@ -56,6 +49,21 @@ interface StudioModalProps {
   config: StudioConfig;
   profile: UserProfile;
   isSaved: boolean;
+  songs: ActiveSong[];
+  activeSong: ActiveSong | null;
+  isSongMuted: boolean;
+  songVolume: number;
+  playbackSnap: PlaybackSnapshot;
+  onToggleSongMute: () => void;
+  onSelectSong: (song: ActiveSong) => void;
+  onUploadSong: (file: File) => void;
+  onUpdateSongTrim: (
+    id: string,
+    patch: Partial<Pick<ActiveSong, 'startSec' | 'clipDurationSec'>>
+  ) => void;
+  onDeleteSong: (id: string) => void;
+  onSongVolumeChange: (vol: number) => void;
+  onReplaySong: () => void;
   onChange: (next: StudioConfig) => void;
   onProfileChange: (next: UserProfile) => void;
   onSave: (config: StudioConfig) => void;
@@ -74,6 +82,18 @@ export function StudioModal({
   config,
   profile,
   isSaved,
+  songs,
+  activeSong,
+  isSongMuted,
+  songVolume,
+  playbackSnap,
+  onToggleSongMute,
+  onSelectSong,
+  onUploadSong,
+  onUpdateSongTrim,
+  onDeleteSong,
+  onSongVolumeChange,
+  onReplaySong,
   onChange,
   onProfileChange,
   onSave,
@@ -92,54 +112,17 @@ export function StudioModal({
   const [exporting, setExporting] = useState(false);
   const [recordingPct, setRecordingPct] = useState<number | null>(null);
   const [copiedText, setCopiedText] = useState(false);
+  const [silentVideoSec, setSilentVideoSec] = useState<6 | 10 | 12 | 15>(10);
   const [animateStatus, setAnimateStatus] = useState(() =>
     isAnimatedTheme(config.category, config.theme)
   );
 
-  // Sound state — strictly MUTED by default until user clicks Unmute!
-  const [isMuted, setIsMuted] = useState(true);
-  const [volume, setVolume] = useState(0.85);
-  const [selectedTrack, setSelectedTrack] = useState<SoundTrack>(() =>
-    getDefaultTrackForTemplate(config.category, config.theme)
-  );
-  const [customClip, setCustomClip] = useState<CustomAudioClip | null>(null);
-  const [playbackSnap, setPlaybackSnap] = useState<PlaybackSnapshot>(() => {
-    const initial = getDefaultTrackForTemplate(config.category, config.theme);
-    return {
-      isPlaying: false,
-      elapsedSec: 0,
-      durationSec: initial.durationSec,
-      lyricCue: initial.hookLine,
-      isCustomAudio: false,
-    };
-  });
-
   const dims = getCanvasDimensions(config.aspectRatio);
-  const suggestedTracks = useMemo(
-    () => getSuggestedTracks(config.category, config.theme),
-    [config.category, config.theme]
-  );
-  const isHanumanContext = config.theme === 'hanuman';
-  const activeClipDuration = customClip ? customClip.clipDurationSec : selectedTrack.durationSec;
+  const videoDurationSec = activeSong ? activeSong.clipDurationSec : silentVideoSec;
 
-  // Sync default matching sound & animation whenever a new template is opened, keeping sound muted by default
+  // Reset tab & animation state when a new template opens
   useEffect(() => {
     if (!isOpen) return;
-    const defaultTrack = getDefaultTrackForTemplate(config.category, config.theme);
-    setSelectedTrack(defaultTrack);
-    setCustomClip(null);
-    audioEngine.setCustomClip(null);
-    setIsMuted(true);
-    audioEngine.setMuted(true, defaultTrack);
-    audioEngine.setVolume(0.85);
-    setVolume(0.85);
-    setPlaybackSnap({
-      isPlaying: false,
-      elapsedSec: 0,
-      durationSec: defaultTrack.durationSec,
-      lyricCue: defaultTrack.hookLine,
-      isCustomAudio: false,
-    });
     setAnimateStatus(isAnimatedTheme(config.category, config.theme));
     setActiveTab((config.modeOverride ?? profile.mode) === 'business' ? 'text' : 'sound');
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -149,24 +132,15 @@ export function StudioModal({
   onCloseRef.current = onClose;
 
   useEffect(() => {
-    if (!isOpen) {
-      audioEngine.stopAll();
-      return;
-    }
-    const unsub = audioEngine.subscribe((snap) => {
-      setPlaybackSnap(snap);
-    });
+    if (!isOpen) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        audioEngine.stopAll();
         onCloseRef.current();
       }
     };
     window.addEventListener('keydown', handleKey);
     document.body.style.overflow = 'hidden';
     return () => {
-      unsub();
-      audioEngine.stopAll();
       window.removeEventListener('keydown', handleKey);
       document.body.style.overflow = '';
     };
@@ -207,144 +181,41 @@ export function StudioModal({
   const handleDownloadVideo = async () => {
     setExporting(true);
     setRecordingPct(0);
-    const recSeconds = activeClipDuration;
+    const recSeconds = videoDurationSec;
+    const withRealSong = Boolean(activeSong && !isSongMuted);
     try {
-      // Restart hook from beginning when recording with sound so video starts right at the viral point
-      if (!isMuted) {
+      if (withRealSong) {
         audioEngine.replayFromStart();
+        // Give audio element a moment to seek & begin playing so audio track is active
+        await new Promise((r) => setTimeout(r, 120));
       }
+      onNotify(
+        withRealSong
+          ? `Recording ${recSeconds}s video with "${activeSong!.name}"...`
+          : `Recording ${recSeconds}s animated status video...`
+      );
       const result = await recordAnimatedStatusVideo(config, profile, recSeconds, (pct) =>
         setRecordingPct(pct)
       );
       if (!result) {
-        onNotify('Animated video recording is not supported on this browser — use Download PNG.');
+        onNotify('Video export is not supported in this browser. Try Chrome/Edge or download PNG.');
         return;
       }
-      const url = URL.createObjectURL(result.blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${slugifyFilename(config.title)}-${recSeconds}s-status.${result.ext}`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 1200);
+      triggerBlobDownload(
+        result.blob,
+        `${slugifyFilename(config.title)}-${recSeconds}s-status.${result.ext}`
+      );
       onNotify(
-        isMuted
-          ? `Downloaded ${recSeconds}s animated status video (.${result.ext})!`
-          : `Downloaded ${recSeconds}s status video with hook sound (.${result.ext})!`
+        withRealSong
+          ? `Downloaded ${recSeconds}s status video with your song (.${result.ext})!`
+          : `Downloaded ${recSeconds}s animated status video (.${result.ext})!`
       );
     } catch {
-      onNotify('Could not export status video. Please try Download PNG.');
+      onNotify('Could not export status video. Please try again or download PNG.');
     } finally {
       setRecordingPct(null);
       setExporting(false);
     }
-  };
-
-  const handleToggleMute = () => {
-    const nextMuted = !isMuted;
-    setIsMuted(nextMuted);
-    audioEngine.setMuted(nextMuted, selectedTrack);
-    onNotify(
-      nextMuted
-        ? 'Sound muted.'
-        : `Playing ${activeClipDuration}s hook: ${customClip ? customClip.name : selectedTrack.title}`
-    );
-  };
-
-  const handleReplay = () => {
-    audioEngine.replayFromStart();
-  };
-
-  const handleSelectTrack = (track: SoundTrack) => {
-    setCustomClip(null);
-    setSelectedTrack(track);
-    if (!isMuted) {
-      audioEngine.playTrack(track);
-      onNotify(`Now playing ${track.durationLabel}: ${track.title}`);
-    } else {
-      audioEngine.setCustomClip(null);
-      audioEngine.setMuted(true, track);
-      onNotify(`Selected: ${track.title} (tap Unmute to listen)`);
-    }
-  };
-
-  const handleUploadCustomAudio = (file: File) => {
-    if (!file.type.startsWith('audio/')) {
-      onNotify('Please select an MP3, WAV, or M4A audio file.');
-      return;
-    }
-    const url = URL.createObjectURL(file);
-    const probe = new Audio();
-    probe.preload = 'metadata';
-    probe.src = url;
-    const finalize = (totalSec: number) => {
-      const safeTotal = Number.isFinite(totalSec) && totalSec > 0 ? totalSec : 30;
-      const defaultDur: 10 | 12 | 15 = safeTotal >= 12 ? 12 : 10;
-      const clip: CustomAudioClip = {
-        file,
-        url,
-        name: file.name.replace(/\.[^.]+$/, ''),
-        totalDurationSec: safeTotal,
-        startSec: 0,
-        clipDurationSec: defaultDur,
-      };
-      setCustomClip(clip);
-      audioEngine.setCustomClip(clip);
-      setPlaybackSnap({
-        isPlaying: !isMuted,
-        elapsedSec: 0,
-        durationSec: defaultDur,
-        lyricCue: clip.name,
-        isCustomAudio: true,
-      });
-      onNotify(
-        isMuted
-          ? `Loaded "${clip.name}" — trim start point & tap Unmute.`
-          : `Playing ${defaultDur}s clip from "${clip.name}".`
-      );
-    };
-    probe.onloadedmetadata = () => finalize(probe.duration);
-    probe.onerror = () => {
-      URL.revokeObjectURL(url);
-      onNotify('Could not read audio file duration. Try another MP3.');
-    };
-  };
-
-  const handleUpdateCustomClip = (
-    patch: Partial<Pick<CustomAudioClip, 'startSec' | 'clipDurationSec'>>
-  ) => {
-    setCustomClip((prev) => {
-      if (!prev) return null;
-      const nextDur = patch.clipDurationSec ?? prev.clipDurationSec;
-      const maxStart = Math.max(0, Math.floor(prev.totalDurationSec - nextDur));
-      const nextStart = Math.max(0, Math.min(maxStart, patch.startSec ?? prev.startSec));
-      const next: CustomAudioClip = {
-        ...prev,
-        startSec: nextStart,
-        clipDurationSec: nextDur,
-      };
-      audioEngine.setCustomClip(next);
-      return next;
-    });
-  };
-
-  const handleClearCustomClip = () => {
-    setCustomClip(null);
-    audioEngine.setCustomClip(null);
-    setPlaybackSnap({
-      isPlaying: !isMuted,
-      elapsedSec: 0,
-      durationSec: selectedTrack.durationSec,
-      lyricCue: selectedTrack.hookLine,
-      isCustomAudio: false,
-    });
-    onNotify(`Returned to built-in track: ${selectedTrack.title}`);
-  };
-
-  const handleVolumeChange = (nextVol: number) => {
-    setVolume(nextVol);
-    audioEngine.setVolume(nextVol);
   };
 
   const handleSwitchToBusiness = () => {
@@ -525,10 +396,7 @@ export function StudioModal({
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  audioEngine.stopAll();
-                  onClose();
-                }}
+                onClick={onClose}
                 className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-white/12 text-[#C4C0B6] hover:bg-white/5 hover:text-white lg:hidden"
                 aria-label="Close studio"
               >
@@ -546,20 +414,18 @@ export function StudioModal({
           </div>
 
           <SoundControlBar
-            track={selectedTrack}
-            suggestedTracks={suggestedTracks}
-            isMuted={isMuted}
-            volume={volume}
-            isHanumanContext={isHanumanContext}
+            songs={songs}
+            activeSong={activeSong}
+            isMuted={isSongMuted}
+            volume={songVolume}
             snapshot={playbackSnap}
-            customClip={customClip}
-            onToggleMute={handleToggleMute}
-            onSelectTrack={handleSelectTrack}
-            onVolumeChange={handleVolumeChange}
-            onReplay={handleReplay}
-            onUploadCustomAudio={handleUploadCustomAudio}
-            onUpdateCustomClip={handleUpdateCustomClip}
-            onClearCustomClip={handleClearCustomClip}
+            onToggleMute={onToggleSongMute}
+            onSelectSong={onSelectSong}
+            onUploadSong={onUploadSong}
+            onUpdateTrim={onUpdateSongTrim}
+            onDeleteSong={onDeleteSong}
+            onVolumeChange={onSongVolumeChange}
+            onReplay={onReplaySong}
           />
 
           <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-white/10 bg-[#141412] px-4 py-3 sm:px-5 sm:py-3.5">
@@ -573,7 +439,7 @@ export function StudioModal({
                 <Film className="h-4 w-4" />
                 {recordingPct !== null
                   ? `Recording ${recordingPct}%`
-                  : `${activeClipDuration}s Status Video`}
+                  : `Download Video (${videoDurationSec}s)`}
               </button>
 
               <button
@@ -660,10 +526,7 @@ export function StudioModal({
             </div>
             <button
               type="button"
-              onClick={() => {
-                audioEngine.stopAll();
-                onClose();
-              }}
+              onClick={onClose}
               className="hidden h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-white/12 text-[#C4C0B6] hover:bg-white/5 hover:text-white lg:inline-flex"
               aria-label="Close studio"
             >
@@ -680,159 +543,128 @@ export function StudioModal({
                   accept="audio/*"
                   onChange={(e) => {
                     const f = e.target.files?.[0];
-                    if (f) handleUploadCustomAudio(f);
+                    if (f) onUploadSong(f);
                     e.target.value = '';
                   }}
                   className="sr-only"
                 />
 
-                <div className="rounded-xl border border-[#E9C67B]/25 bg-[#1B1914] p-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Music2 className="h-4 w-4 text-[#E9C67B]" />
-                      <span className="text-xs font-bold text-[#F4DA9E]">
-                        {activeClipDuration}s Famous Hook
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      {!isMuted && (
+                {/* Upload Real Song CTA */}
+                <button
+                  type="button"
+                  onClick={() => soundUploadRef.current?.click()}
+                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#E9C67B]/55 bg-[#1B1914] px-4 py-3.5 text-xs font-bold text-[#F4DA9E] transition-colors hover:border-[#E9C67B] hover:bg-[#252119]"
+                >
+                  <Upload className="h-4 w-4" />
+                  Upload Real Song (MP3 / M4A / WAV)
+                </button>
+
+                {activeSong ? (
+                  <div className="rounded-xl border border-[#E9C67B]/25 bg-[#1B1914] p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Music2 className="h-4 w-4 text-[#E9C67B]" />
+                        <span className="text-xs font-bold text-[#F4DA9E]">
+                          {activeSong.clipDurationSec}s Song Clip
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        {!isSongMuted && (
+                          <button
+                            type="button"
+                            onClick={onReplaySong}
+                            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-white/12 bg-[#0B0B0A] text-[#E9C67B] hover:border-[#E9C67B]/50"
+                            title="Replay from start point"
+                            aria-label="Replay song"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={handleReplay}
-                          className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-white/12 bg-[#0B0B0A] text-[#E9C67B] hover:border-[#E9C67B]/50"
-                          title="Replay from hook start"
-                          aria-label="Replay from hook start"
+                          onClick={onToggleSongMute}
+                          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold ${
+                            isSongMuted
+                              ? 'border border-[#E9C67B]/50 bg-[#0B0B0A] text-[#F4DA9E]'
+                              : 'bg-[#E9C67B] text-[#12110E]'
+                          }`}
                         >
-                          <RotateCcw className="h-3.5 w-3.5" />
+                          {isSongMuted ? (
+                            <VolumeX className="h-3.5 w-3.5" />
+                          ) : (
+                            <Volume2 className="h-3.5 w-3.5" />
+                          )}
+                          {isSongMuted ? 'Play' : 'Mute'}
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={handleToggleMute}
-                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold ${
-                          isMuted
-                            ? 'border border-[#E9C67B]/50 bg-[#0B0B0A] text-[#F4DA9E]'
-                            : 'bg-[#E9C67B] text-[#12110E]'
-                        }`}
-                      >
-                        {isMuted ? (
-                          <VolumeX className="h-3.5 w-3.5" />
-                        ) : (
-                          <Volume2 className="h-3.5 w-3.5" />
-                        )}
-                        {isMuted ? 'Unmute' : 'Mute'}
-                      </button>
+                      </div>
                     </div>
-                  </div>
 
-                  <p className="mt-2 truncate text-xs font-semibold text-white">
-                    {customClip ? customClip.name : selectedTrack.title}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-[#F4DA9E]/90">
-                    {isMuted
-                      ? customClip
-                        ? `Custom clip ready · Starts at ${Math.floor(customClip.startSec)}s`
-                        : selectedTrack.hookLine
-                      : playbackSnap.lyricCue || selectedTrack.hookLine}
-                  </p>
+                    <p className="mt-2 truncate text-xs font-semibold text-white">
+                      {activeSong.name}
+                    </p>
 
-                  {/* Live Hook Progress Bar */}
-                  <div className="mt-2.5 flex items-center gap-2">
-                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-[#D3A752] to-[#F4DA9E] transition-[width] duration-150 ease-linear"
-                        style={{
-                          width: `${
-                            isMuted || playbackSnap.durationSec <= 0
-                              ? 0
-                              : Math.min(100, (playbackSnap.elapsedSec / playbackSnap.durationSec) * 100)
-                          }%`,
-                        }}
-                      />
+                    {/* Progress bar */}
+                    <div className="mt-2.5 flex items-center gap-2">
+                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-[#D3A752] to-[#F4DA9E] transition-[width] duration-150 ease-linear"
+                          style={{
+                            width: `${
+                              isSongMuted || playbackSnap.durationSec <= 0
+                                ? 0
+                                : Math.min(100, (playbackSnap.elapsedSec / playbackSnap.durationSec) * 100)
+                            }%`,
+                          }}
+                        />
+                      </div>
+                      <span className="shrink-0 font-mono text-[10px] text-[#C4C0B6] tabular-nums">
+                        {formatTimeSec(isSongMuted ? 0 : playbackSnap.elapsedSec)} /{' '}
+                        {formatTimeSec(activeSong.clipDurationSec)}
+                      </span>
                     </div>
-                    <span className="shrink-0 font-mono text-[10px] text-[#C4C0B6] tabular-nums">
-                      0:{Math.floor(isMuted ? 0 : playbackSnap.elapsedSec)
-                        .toString()
-                        .padStart(2, '0')}{' '}
-                      / 0:{activeClipDuration.toString().padStart(2, '0')}
-                    </span>
-                  </div>
 
-                  <div className="mt-3 flex items-center gap-2.5">
-                    <span className="text-[11px] text-[#C4C0B6]">Volume</span>
-                    <input
-                      type="range"
-                      min={0.05}
-                      max={1}
-                      step={0.05}
-                      value={volume}
-                      onChange={(e) => handleVolumeChange(parseFloat(e.target.value))}
-                      className="flex-1 accent-[#E9C67B]"
-                    />
-                    <span className="w-8 text-right font-mono text-[11px] text-[#E9C67B] tabular-nums">
-                      {Math.round(volume * 100)}%
-                    </span>
-                  </div>
-                </div>
-
-                {/* Upload Real MP3 Viral Clip */}
-                <div className="rounded-xl border border-white/10 bg-[#0F0F0D] p-3.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <p className="text-xs font-semibold text-white">Add Real Song (MP3)</p>
-                      <p className="text-[10px] text-[#C4C0B6]">
-                        Upload any bhajan/song &amp; pick exact 10–15s viral part
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => soundUploadRef.current?.click()}
-                      className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[#E9C67B]/45 bg-[#1B1914] px-3 py-1.5 text-[11px] font-bold text-[#F4DA9E] hover:bg-[#27231A]"
-                    >
-                      <Upload className="h-3.5 w-3.5" />
-                      {customClip ? 'Change' : 'Upload'}
-                    </button>
-                  </div>
-
-                  {customClip && (
-                    <div className="mt-3 space-y-2 border-t border-white/8 pt-2.5">
+                    {/* Exact start point trim */}
+                    <div className="mt-3 space-y-2 border-t border-white/10 pt-2.5">
                       <div className="flex items-center justify-between text-[11px]">
                         <span className="inline-flex items-center gap-1 font-semibold text-[#F4DA9E]">
                           <Scissors className="h-3 w-3" />
-                          Start at {Math.floor(customClip.startSec)}s
+                          Start at {formatTimeSec(activeSong.startSec)}
                         </span>
-                        <button
-                          type="button"
-                          onClick={handleClearCustomClip}
-                          className="inline-flex cursor-pointer items-center gap-1 text-[10px] text-[#C4C0B6] hover:text-red-300"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                          Remove
-                        </button>
+                        <span className="font-mono text-[10px] text-[#C4C0B6]">
+                          Total {formatTimeSec(activeSong.totalDurationSec)}
+                        </span>
                       </div>
                       <input
                         type="range"
                         min={0}
-                        max={Math.max(0, Math.floor(customClip.totalDurationSec - customClip.clipDurationSec))}
+                        max={Math.max(
+                          0,
+                          Math.floor(activeSong.totalDurationSec - activeSong.clipDurationSec)
+                        )}
                         step={1}
                         value={Math.min(
-                          customClip.startSec,
-                          Math.max(0, Math.floor(customClip.totalDurationSec - customClip.clipDurationSec))
+                          activeSong.startSec,
+                          Math.max(
+                            0,
+                            Math.floor(activeSong.totalDurationSec - activeSong.clipDurationSec)
+                          )
                         )}
-                        onChange={(e) => handleUpdateCustomClip({ startSec: Number(e.target.value) })}
+                        onChange={(e) =>
+                          onUpdateSongTrim(activeSong.id, { startSec: Number(e.target.value) })
+                        }
                         className="w-full accent-[#E9C67B]"
                       />
                       <div className="flex items-center gap-1.5">
-                        <span className="text-[10px] text-[#C4C0B6]">Length:</span>
+                        <span className="text-[10px] text-[#C4C0B6]">Duration:</span>
                         {([10, 12, 15] as const).map((sec) => (
                           <button
                             key={sec}
                             type="button"
-                            onClick={() => handleUpdateCustomClip({ clipDurationSec: sec })}
+                            onClick={() => onUpdateSongTrim(activeSong.id, { clipDurationSec: sec })}
                             className={`cursor-pointer rounded px-2.5 py-0.5 font-mono text-[10px] font-bold ${
-                              customClip.clipDurationSec === sec
+                              activeSong.clipDurationSec === sec
                                 ? 'bg-[#E9C67B] text-[#12110E]'
-                                : 'border border-white/10 bg-[#181713] text-[#C4C0B6]'
+                                : 'border border-white/10 bg-[#0B0B0A] text-[#C4C0B6]'
                             }`}
                           >
                             {sec}s
@@ -840,82 +672,103 @@ export function StudioModal({
                         ))}
                       </div>
                     </div>
-                  )}
-                </div>
 
+                    <div className="mt-3 flex items-center gap-2.5">
+                      <span className="text-[11px] text-[#C4C0B6]">Volume</span>
+                      <input
+                        type="range"
+                        min={0.05}
+                        max={1}
+                        step={0.05}
+                        value={songVolume}
+                        onChange={(e) => onSongVolumeChange(parseFloat(e.target.value))}
+                        className="flex-1 accent-[#E9C67B]"
+                      />
+                      <span className="w-8 text-right font-mono text-[11px] text-[#E9C67B] tabular-nums">
+                        {Math.round(songVolume * 100)}%
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-white/10 bg-[#0F0F0D] p-4 text-center">
+                    <p className="text-xs font-semibold text-white">
+                      No fake tune — only your song plays
+                    </p>
+                    <p className="mt-1 text-[11px] text-[#C4C0B6]">
+                      Upload any Hanuman Chalisa, bhajan, or festival MP3 above. It stays saved for future templates &amp; Status Video exports!
+                    </p>
+                    <div className="mt-3 flex items-center justify-center gap-1.5">
+                      <span className="text-[10px] text-[#C4C0B6]">Silent video length:</span>
+                      {([6, 10, 12, 15] as const).map((sec) => (
+                        <button
+                          key={sec}
+                          type="button"
+                          onClick={() => setSilentVideoSec(sec)}
+                          className={`cursor-pointer rounded px-2 py-0.5 font-mono text-[10px] font-bold ${
+                            silentVideoSec === sec
+                              ? 'bg-[#E9C67B] text-[#12110E]'
+                              : 'border border-white/10 bg-[#181713] text-[#C4C0B6]'
+                          }`}
+                        >
+                          {sec}s
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Saved Songs Library */}
                 <div>
                   <div className="mb-2 flex items-center justify-between">
                     <span className="text-xs font-semibold text-[#F7F5F0]">
-                      {isHanumanContext ? 'Hanuman Ji — 20 Bhakti Songs' : 'Recommended Sounds'}
+                      My Songs Library
                     </span>
-                    <span className="text-[11px] text-[#C4C0B6]">{suggestedTracks.length} tracks</span>
+                    <span className="text-[11px] text-[#C4C0B6]">{songs.length} saved</span>
                   </div>
-                  <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
-                    {suggestedTracks.map((song) => {
-                      const active = !customClip && song.id === selectedTrack.id;
-                      return (
-                        <button
-                          key={song.id}
-                          type="button"
-                          onClick={() => handleSelectTrack(song)}
-                          className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-colors ${
-                            active
-                              ? 'border-[#E9C67B] bg-[#E9C67B]/14 text-white'
-                              : 'border-white/8 bg-[#0B0B0A] text-[#D6D2C9] hover:border-white/25'
-                          }`}
-                        >
-                          <div className="min-w-0">
-                            <div className="truncate text-xs font-semibold">{song.title}</div>
-                            <div className="truncate text-[10px] text-[#C4C0B6]">{song.hookLine}</div>
-                          </div>
-                          <div className="shrink-0 text-right">
-                            <div className="font-mono text-[10px] font-semibold text-[#E9C67B] tabular-nums">
-                              {song.durationLabel}
-                            </div>
-                            {active && (
-                              <div className="text-[9px] font-bold text-[#F4DA9E]">
-                                {isMuted ? 'Ready' : 'On'}
-                              </div>
-                            )}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {!isHanumanContext && (
-                  <div className="border-t border-white/8 pt-3">
-                    <span className="mb-2 block text-xs font-semibold text-[#F4DA9E]">
-                      Hanuman Ji Bhakti Playlist (20 Songs)
-                    </span>
-                    <div className="max-h-48 space-y-1.5 overflow-y-auto pr-1">
-                      {HANUMAN_SONGS.map((song) => {
-                        const active = !customClip && song.id === selectedTrack.id;
+                  {songs.length === 0 ? (
+                    <p className="rounded-lg border border-white/8 bg-[#0B0B0A] px-3 py-4 text-center text-[11px] text-[#C4C0B6]">
+                      Added songs will appear here automatically.
+                    </p>
+                  ) : (
+                    <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
+                      {songs.map((song) => {
+                        const active = activeSong?.id === song.id;
                         return (
-                          <button
+                          <div
                             key={song.id}
-                            type="button"
-                            onClick={() => handleSelectTrack(song)}
-                            className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-left transition-colors ${
+                            className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 transition-colors ${
                               active
                                 ? 'border-[#E9C67B] bg-[#E9C67B]/14 text-white'
                                 : 'border-white/8 bg-[#0B0B0A] text-[#D6D2C9] hover:border-white/25'
                             }`}
                           >
-                            <div className="min-w-0">
-                              <div className="truncate text-xs font-medium">{song.title}</div>
-                              <div className="truncate text-[10px] text-[#C4C0B6]">{song.hookLine}</div>
-                            </div>
-                            <span className="shrink-0 font-mono text-[10px] font-semibold text-[#E9C67B] tabular-nums">
-                              {song.durationLabel}
-                            </span>
-                          </button>
+                            <button
+                              type="button"
+                              onClick={() => onSelectSong(song)}
+                              className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left"
+                            >
+                              <Play className="h-3 w-3 shrink-0 text-[#E9C67B]" />
+                              <div className="min-w-0 flex-1">
+                                <div className="truncate text-xs font-semibold">{song.name}</div>
+                                <div className="font-mono text-[10px] text-[#C4C0B6]">
+                                  Start {formatTimeSec(song.startSec)} · {song.clipDurationSec}s
+                                </div>
+                              </div>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onDeleteSong(song.id)}
+                              className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded text-[#C4C0B6] hover:bg-red-500/15 hover:text-red-300"
+                              aria-label={`Delete ${song.name}`}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         );
                       })}
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             )}
 

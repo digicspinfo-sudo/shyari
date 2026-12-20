@@ -4,10 +4,12 @@ import {
   Building2,
   Check,
   Download,
+  Film,
   Languages,
   LayoutGrid,
   Lock,
   LogOut,
+  Music2,
   Plus,
   Search,
   Settings,
@@ -24,6 +26,7 @@ import { FrameCardPreview } from './components/FrameCardPreview';
 import { HeroCardDeck } from './components/HeroCardDeck';
 import { PolicyModal } from './components/PolicyModal';
 import { SettingsModal } from './components/SettingsModal';
+import { SongPickerModal } from './components/SongPickerModal';
 import { StudioModal } from './components/StudioModal';
 import { TopBar } from './components/TopBar';
 import {
@@ -40,7 +43,6 @@ import {
   getCategoryLabel,
   getLanguageLabel,
 } from './data/templates';
-import { getDefaultTrackForTemplate } from './data/soundTracks';
 import {
   AuthUser,
   CategoryId,
@@ -51,8 +53,23 @@ import {
   TemplateTheme,
   UserProfile,
 } from './types';
-import { audioEngine } from './utils/audioEngine';
-import { exportCanvasAsPngBlob, slugifyFilename } from './utils/canvasRenderer';
+import { PlaybackSnapshot, audioEngine } from './utils/audioEngine';
+import {
+  exportCanvasAsPngBlob,
+  recordAnimatedStatusVideo,
+  slugifyFilename,
+  triggerBlobDownload,
+} from './utils/canvasRenderer';
+import {
+  ActiveSong,
+  StoredSong,
+  createSongId,
+  deleteSongFromLibrary,
+  loadSavedSongs,
+  probeAudioDuration,
+  saveSongToLibrary,
+  updateSongTrimInLibrary,
+} from './utils/songLibrary';
 import { getHeroDeckTemplates, getTimeAndSeasonContext } from './utils/timeSeason';
 import {
   getCurrentSession,
@@ -165,8 +182,49 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [forNowOnly, setForNowOnly] = useState(false);
   const [visibleCount, setVisibleCount] = useState(24);
-  const [browseMuted, setBrowseMuted] = useState(true);
   const [now, setNow] = useState(() => new Date());
+
+  // Persistent real-song library (NO fake/synthetic tunes!)
+  const [songs, setSongs] = useState<ActiveSong[]>([]);
+  const [activeSongId, setActiveSongId] = useState<string | null>(null);
+  const [isSongMuted, setIsSongMuted] = useState(true);
+  const [songVolume, setSongVolume] = useState(0.9);
+  const [songPickerOpen, setSongPickerOpen] = useState(false);
+  const [playbackSnap, setPlaybackSnap] = useState<PlaybackSnapshot>(() =>
+    audioEngine.getSnapshot()
+  );
+  const [recordingCard, setRecordingCard] = useState<{ id: string; pct: number } | null>(null);
+
+  const activeSong = useMemo(
+    () => songs.find((s) => s.id === activeSongId) ?? null,
+    [songs, activeSongId]
+  );
+
+  // Load saved real songs from IndexedDB on mount
+  useEffect(() => {
+    let mounted = true;
+    const createdUrls: string[] = [];
+    void loadSavedSongs().then((list) => {
+      if (!mounted) return;
+      const hydrated: ActiveSong[] = list.map((s) => {
+        const url = URL.createObjectURL(s.blob);
+        createdUrls.push(url);
+        return { ...s, url };
+      });
+      setSongs(hydrated);
+      if (hydrated.length > 0) {
+        setActiveSongId(hydrated[0].id);
+        audioEngine.setActiveSong(hydrated[0], false);
+      }
+    });
+    const unsub = audioEngine.subscribe((snap) => setPlaybackSnap(snap));
+    return () => {
+      mounted = false;
+      unsub();
+      audioEngine.stopAll();
+      createdUrls.forEach((u) => URL.revokeObjectURL(u));
+    };
+  }, []);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 60000);
@@ -294,7 +352,7 @@ export default function App() {
 
   const handleLogout = () => {
     audioEngine.stopAll();
-    setBrowseMuted(true);
+    setIsSongMuted(true);
     logoutLocalAccount();
     setUser(null);
     setStudioOpen(false);
@@ -316,13 +374,103 @@ export default function App() {
     setStudioOpen(true);
   };
 
-  const handleToggleBrowseSound = () => {
-    const nextMuted = !browseMuted;
-    setBrowseMuted(nextMuted);
-    const cat = activeCategory === 'all' ? 'devotion' : activeCategory;
-    const track = getDefaultTrackForTemplate(cat, activeTheme ?? undefined);
-    audioEngine.setMuted(nextMuted, track);
-    notify(nextMuted ? 'Sound muted.' : `Playing: ${track.title}`);
+  const handleUploadSong = async (file: File) => {
+    if (!file.type.startsWith('audio/') && !/\.(mp3|wav|m4a|ogg|aac)$/i.test(file.name)) {
+      notify('Please pick an MP3, M4A, WAV, or OGG song file.');
+      return;
+    }
+    const totalDurationSec = await probeAudioDuration(file);
+    const clipDurationSec: 10 | 12 | 15 = totalDurationSec >= 12 ? 12 : 10;
+    const stored: StoredSong = {
+      id: createSongId(),
+      name: file.name.replace(/\.[^.]+$/, ''),
+      mimeType: file.type || 'audio/mpeg',
+      totalDurationSec,
+      startSec: 0,
+      clipDurationSec,
+      addedAt: Date.now(),
+      blob: file,
+    };
+    await saveSongToLibrary(stored);
+    const active: ActiveSong = { ...stored, url: URL.createObjectURL(file) };
+    setSongs((prev) => [active, ...prev]);
+    setActiveSongId(active.id);
+    setIsSongMuted(false);
+    audioEngine.setActiveSong(active, false);
+    audioEngine.setMuted(false);
+    notify(`Playing your song: "${active.name}"`);
+  };
+
+  const handleSelectSong = (song: ActiveSong) => {
+    setActiveSongId(song.id);
+    setIsSongMuted(false);
+    audioEngine.setActiveSong(song, false);
+    audioEngine.setMuted(false);
+    notify(`Playing: "${song.name}"`);
+  };
+
+  const handleDeleteSong = async (id: string) => {
+    const target = songs.find((s) => s.id === id);
+    await deleteSongFromLibrary(id);
+    setSongs((prev) => {
+      const next = prev.filter((s) => s.id !== id);
+      if (activeSongId === id) {
+        const fallback = next[0] ?? null;
+        setActiveSongId(fallback?.id ?? null);
+        audioEngine.setActiveSong(fallback, false);
+        if (!fallback) setIsSongMuted(true);
+      }
+      return next;
+    });
+    if (target) {
+      URL.revokeObjectURL(target.url);
+      notify(`Removed "${target.name}" from My Songs.`);
+    }
+  };
+
+  const handleUpdateSongTrim = (
+    id: string,
+    patch: Partial<Pick<ActiveSong, 'startSec' | 'clipDurationSec'>>
+  ) => {
+    setSongs((prev) =>
+      prev.map((song) => {
+        if (song.id !== id) return song;
+        const nextDur = patch.clipDurationSec ?? song.clipDurationSec;
+        const maxStart = Math.max(0, Math.floor(song.totalDurationSec - nextDur));
+        const nextStart = Math.max(0, Math.min(maxStart, patch.startSec ?? song.startSec));
+        const updated: ActiveSong = {
+          ...song,
+          startSec: nextStart,
+          clipDurationSec: nextDur,
+        };
+        void updateSongTrimInLibrary(id, { startSec: nextStart, clipDurationSec: nextDur });
+        if (activeSongId === id) {
+          audioEngine.setActiveSong(updated, !isSongMuted);
+        }
+        return updated;
+      })
+    );
+  };
+
+  const handleToggleSongMute = () => {
+    if (!activeSong) {
+      setSongPickerOpen(true);
+      notify('Choose or upload a real song (MP3/M4A/WAV) to play.');
+      return;
+    }
+    const nextMuted = !isSongMuted;
+    setIsSongMuted(nextMuted);
+    audioEngine.setMuted(nextMuted);
+    notify(nextMuted ? 'Song muted.' : `Playing: "${activeSong.name}"`);
+  };
+
+  const handleSongVolumeChange = (nextVol: number) => {
+    setSongVolume(nextVol);
+    audioEngine.setVolume(nextVol);
+  };
+
+  const handleReplaySong = () => {
+    audioEngine.replayFromStart();
   };
 
   const handleCategoryClick = (categoryId: CategoryId) => {
@@ -378,8 +526,6 @@ export default function App() {
     ) {
       return;
     }
-    setBrowseMuted(true);
-    audioEngine.stopAll();
     setStudioConfig(templateToStudioConfig(template, profile));
     setStudioOpen(true);
   };
@@ -434,15 +580,51 @@ export default function App() {
       notify('Could not export image.');
       return;
     }
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${slugifyFilename(template.title)}.png`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    triggerBlobDownload(blob, `${slugifyFilename(template.title)}.png`);
     notify(`Downloaded "${template.title}" PNG.`);
+  };
+
+  const handleQuickVideoDownload = async (template: TemplateItem) => {
+    if (!requireLogin({ type: 'open-template', template })) return;
+    if (recordingCard) {
+      notify('Please wait — another Status Video is currently recording.');
+      return;
+    }
+    const cfg = templateToStudioConfig(template, profile);
+    const durationSec = activeSong ? activeSong.clipDurationSec : 10;
+    const withRealSong = Boolean(activeSong && !isSongMuted);
+    setRecordingCard({ id: template.id, pct: 0 });
+    try {
+      if (withRealSong) {
+        audioEngine.replayFromStart();
+        await new Promise((r) => setTimeout(r, 120));
+      }
+      notify(
+        withRealSong
+          ? `Recording ${durationSec}s video with "${activeSong!.name}"...`
+          : `Recording ${durationSec}s animated status video...`
+      );
+      const result = await recordAnimatedStatusVideo(cfg, profile, durationSec, (pct) => {
+        setRecordingCard({ id: template.id, pct });
+      });
+      if (!result) {
+        notify('Status Video recording is not supported on this browser. Try Chrome or Edge.');
+        return;
+      }
+      triggerBlobDownload(
+        result.blob,
+        `${slugifyFilename(template.title)}-${durationSec}s-status.${result.ext}`
+      );
+      notify(
+        withRealSong
+          ? `Downloaded "${template.title}" video with your song (.${result.ext})!`
+          : `Downloaded "${template.title}" ${durationSec}s video (.${result.ext})!`
+      );
+    } catch {
+      notify('Could not download video. Please try again.');
+    } finally {
+      setRecordingCard(null);
+    }
   };
 
   const filteredTemplates = useMemo(() => {
@@ -599,15 +781,25 @@ export default function App() {
                 <div className="flex flex-wrap items-center gap-2.5">
                   <button
                     type="button"
-                    onClick={handleToggleBrowseSound}
+                    onClick={() => setSongPickerOpen(true)}
                     className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border px-3.5 py-2.5 text-sm font-semibold transition-colors ${
-                      browseMuted
-                        ? 'border-[#E9C67B]/35 bg-[#1A1916] text-[#F4DA9E] hover:border-[#E9C67B]'
+                      !activeSong || isSongMuted
+                        ? 'border-[#E9C67B]/40 bg-[#1A1916] text-[#F4DA9E] hover:border-[#E9C67B]'
                         : 'border-[#E9C67B] bg-[#E9C67B] text-[#12110E]'
                     }`}
                   >
-                    {browseMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-                    {browseMuted ? 'Sound Muted' : 'Sound On'}
+                    {!activeSong ? (
+                      <Music2 className="h-4 w-4" />
+                    ) : isSongMuted ? (
+                      <VolumeX className="h-4 w-4" />
+                    ) : (
+                      <Volume2 className="h-4 w-4" />
+                    )}
+                    {!activeSong
+                      ? 'Choose Song'
+                      : isSongMuted
+                        ? 'Song Muted'
+                        : 'Song Playing'}
                   </button>
                   {profile.mode === 'business' ? (
                     <button
@@ -899,9 +1091,27 @@ export default function App() {
                               </button>
                               <button
                                 type="button"
+                                onClick={() => handleQuickVideoDownload(template)}
+                                disabled={recordingCard !== null}
+                                title="Download animated Status Video"
+                                className={`inline-flex h-8 cursor-pointer items-center justify-center gap-1 rounded-lg border px-2 text-[10px] font-bold transition-colors ${
+                                  recordingCard?.id === template.id
+                                    ? 'border-[#E9C67B] bg-[#E9C67B] text-[#12110E]'
+                                    : 'border-[#E9C67B]/35 bg-[#1A1916] text-[#F4DA9E] hover:border-[#E9C67B] hover:bg-[#242018]'
+                                } disabled:opacity-60`}
+                                aria-label={`Download Status Video for ${template.title}`}
+                              >
+                                <Film className="h-3.5 w-3.5" />
+                                {recordingCard?.id === template.id
+                                  ? `${recordingCard.pct}%`
+                                  : 'Video'}
+                              </button>
+                              <button
+                                type="button"
                                 onClick={() => handleQuickDownload(template)}
+                                title="Download PNG Image"
                                 className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-white/12 bg-[#1A1916] text-[#C4C0B6] hover:border-[#E0BA6F] hover:text-[#E0BA6F]"
-                                aria-label={`Download ${template.title}`}
+                                aria-label={`Download ${template.title} PNG`}
                               >
                                 <Download className="h-3.5 w-3.5" />
                               </button>
@@ -1307,6 +1517,18 @@ export default function App() {
           config={studioConfig}
           profile={profile}
           isSaved={isCurrentStudioSaved}
+          songs={songs}
+          activeSong={activeSong}
+          isSongMuted={isSongMuted}
+          songVolume={songVolume}
+          playbackSnap={playbackSnap}
+          onToggleSongMute={handleToggleSongMute}
+          onSelectSong={handleSelectSong}
+          onUploadSong={handleUploadSong}
+          onUpdateSongTrim={handleUpdateSongTrim}
+          onDeleteSong={handleDeleteSong}
+          onSongVolumeChange={handleSongVolumeChange}
+          onReplaySong={handleReplaySong}
           onChange={setStudioConfig}
           onProfileChange={handleProfileChange}
           onSave={handleSaveFrame}
@@ -1314,6 +1536,24 @@ export default function App() {
           onNotify={notify}
         />
       )}
+
+      {/* Real Song Chooser Modal (NO fake tunes) */}
+      <SongPickerModal
+        isOpen={songPickerOpen}
+        songs={songs}
+        activeSong={activeSong}
+        isMuted={isSongMuted}
+        volume={songVolume}
+        snapshot={playbackSnap}
+        onClose={() => setSongPickerOpen(false)}
+        onUploadSong={handleUploadSong}
+        onSelectSong={handleSelectSong}
+        onDeleteSong={handleDeleteSong}
+        onUpdateTrim={handleUpdateSongTrim}
+        onToggleMute={handleToggleSongMute}
+        onReplay={handleReplaySong}
+        onVolumeChange={handleSongVolumeChange}
+      />
 
       {/* Account Settings Modal (Profile, Photo, Personal/Business Mode, Terms & Conditions) */}
       {user && (

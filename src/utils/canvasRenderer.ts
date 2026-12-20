@@ -275,23 +275,46 @@ export function isAnimatedTheme(category: StudioConfig['category'], theme?: Stud
   );
 }
 
-export async function renderFrameToCanvas(
-  canvas: HTMLCanvasElement,
+export function getVideoDimensions(ratio: AspectRatioId): { width: number; height: number } {
+  switch (ratio) {
+    case '9:16':
+      return { width: 720, height: 1280 };
+    case '4:5':
+      return { width: 720, height: 900 };
+    case '1:1':
+    default:
+      return { width: 720, height: 720 };
+  }
+}
+
+export function triggerBlobDownload(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.style.display = 'none';
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    try {
+      document.body.removeChild(a);
+    } catch {
+      // ignore
+    }
+    URL.revokeObjectURL(url);
+  }, 4000);
+}
+
+function paintFrameSync(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
   config: StudioConfig,
   profile: UserProfile,
+  bgImg: HTMLImageElement | null,
+  avatarImg: HTMLImageElement | null,
   animTimeSec?: number
-): Promise<void> {
-  const { width, height } = getCanvasDimensions(config.aspectRatio);
-  if (canvas.width !== width) canvas.width = width;
-  if (canvas.height !== height) canvas.height = height;
-
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-
-  if (animTimeSec === undefined && document.fonts?.ready) {
-    await document.fonts.ready;
-  }
-
+): void {
   const bg = getBackgroundById(config.backgroundId);
   const effectiveMode = config.modeOverride ?? profile.mode;
   const isBusiness = effectiveMode === 'business';
@@ -300,16 +323,6 @@ export async function renderFrameToCanvas(
   const subTextColor = isLight ? 'rgba(23, 20, 17, 0.78)' : 'rgba(255, 255, 255, 0.88)';
   const ruleColor = isLight ? 'rgba(23, 20, 17, 0.16)' : 'rgba(255, 255, 255, 0.24)';
   const ringColor = isLight ? 'rgba(23, 20, 17, 0.2)' : 'rgba(255, 255, 255, 0.88)';
-
-  const bgUrl = config.customBgUrl || (bg.type === 'image' ? bg.imageUrl : undefined);
-  const avatarUrl = profile.showPhoto
-    ? profile.photoUrl || profile.businessLogoUrl
-    : '';
-
-  const [bgImg, avatarImg] = await Promise.all([
-    bgUrl ? loadImage(bgUrl) : Promise.resolve(null),
-    avatarUrl ? loadImage(avatarUrl) : Promise.resolve(null),
-  ]);
 
   ctx.clearRect(0, 0, width, height);
 
@@ -664,6 +677,35 @@ export async function renderFrameToCanvas(
   }
 }
 
+export async function renderFrameToCanvas(
+  canvas: HTMLCanvasElement,
+  config: StudioConfig,
+  profile: UserProfile,
+  animTimeSec?: number
+): Promise<void> {
+  const { width, height } = getCanvasDimensions(config.aspectRatio);
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  if (animTimeSec === undefined && document.fonts?.ready) {
+    await document.fonts.ready;
+  }
+
+  const bg = getBackgroundById(config.backgroundId);
+  const bgUrl = config.customBgUrl || (bg.type === 'image' ? bg.imageUrl : undefined);
+  const avatarUrl = profile.showPhoto ? profile.photoUrl || profile.businessLogoUrl : '';
+
+  const [bgImg, avatarImg] = await Promise.all([
+    bgUrl ? loadImage(bgUrl) : Promise.resolve(null),
+    avatarUrl ? loadImage(avatarUrl) : Promise.resolve(null),
+  ]);
+
+  paintFrameSync(ctx, width, height, config, profile, bgImg, avatarImg, animTimeSec);
+}
+
 export async function exportCanvasAsPngBlob(
   config: StudioConfig,
   profile: UserProfile
@@ -671,81 +713,210 @@ export async function exportCanvasAsPngBlob(
   const offscreen = document.createElement('canvas');
   await renderFrameToCanvas(offscreen, config, profile);
   return new Promise((resolve) => {
-    offscreen.toBlob((blob) => resolve(blob), 'image/png', 1);
+    try {
+      offscreen.toBlob((blob) => resolve(blob), 'image/png', 1);
+    } catch {
+      resolve(null);
+    }
   });
 }
 
 /**
- * Records a 6-second animated HD status video (.webm) directly in the browser
- * using canvas.captureStream(30) + MediaRecorder, optionally muxing live audio.
+ * Records a crisp HD animated status video (.webm or .mp4) directly in the browser.
+ * Preloads images once and draws frames synchronously at 30fps so encoding never stalls.
+ * Attaches audio ONLY when the user's real chosen song is actively playing.
  */
 export async function recordAnimatedStatusVideo(
   config: StudioConfig,
   profile: UserProfile,
-  durationSec = 6,
+  durationSec = 10,
   onProgress?: (pct: number) => void
 ): Promise<{ blob: Blob; ext: string } | null> {
   if (typeof MediaRecorder === 'undefined') return null;
 
+  const { width, height } = getVideoDimensions(config.aspectRatio);
   const offscreen = document.createElement('canvas');
-  await renderFrameToCanvas(offscreen, config, profile, 0);
+  offscreen.width = width;
+  offscreen.height = height;
+  const ctx = offscreen.getContext('2d');
+  if (!ctx) return null;
+
+  if (document.fonts?.ready) {
+    try {
+      await document.fonts.ready;
+    } catch {
+      // ignore
+    }
+  }
+
+  // Preload images ONCE before starting MediaRecorder
+  const bg = getBackgroundById(config.backgroundId);
+  const bgUrl = config.customBgUrl || (bg.type === 'image' ? bg.imageUrl : undefined);
+  const avatarUrl = profile.showPhoto ? profile.photoUrl || profile.businessLogoUrl : '';
+  const [bgImg, avatarImg] = await Promise.all([
+    bgUrl ? loadImage(bgUrl) : Promise.resolve(null),
+    avatarUrl ? loadImage(avatarUrl) : Promise.resolve(null),
+  ]);
+
+  // Draw initial frame synchronously
+  paintFrameSync(ctx, width, height, config, profile, bgImg, avatarImg, 0);
+
   if (typeof offscreen.captureStream !== 'function') return null;
 
-  const videoStream = offscreen.captureStream(30);
-  const combinedTracks: MediaStreamTrack[] = [...videoStream.getVideoTracks()];
+  let videoStream: MediaStream;
+  try {
+    videoStream = offscreen.captureStream(30);
+  } catch {
+    return null;
+  }
+
+  const videoTrack = videoStream.getVideoTracks()[0];
+  if (!videoTrack) return null;
+
   const audioStream = audioEngine.getAudioStream();
-  if (!audioEngine.getMuted() && audioStream) {
+  const hasRealAudio = Boolean(audioStream && audioStream.getAudioTracks().length > 0);
+  const combinedTracks: MediaStreamTrack[] = [videoTrack];
+  if (hasRealAudio && audioStream) {
     combinedTracks.push(...audioStream.getAudioTracks());
   }
   const stream = new MediaStream(combinedTracks);
 
-  const preferredTypes = [
-    'video/webm;codecs=vp9,opus',
-    'video/webm;codecs=vp8,opus',
-    'video/webm;codecs=vp9',
-    'video/webm',
-    'video/mp4',
-  ];
-  const mimeType = preferredTypes.find((type) => MediaRecorder.isTypeSupported(type)) || '';
-  const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
+  const preferredTypes = hasRealAudio
+    ? [
+        'video/webm;codecs=vp8,opus',
+        'video/webm;codecs=vp9,opus',
+        'video/webm',
+        'video/mp4',
+      ]
+    : [
+        'video/webm;codecs=vp8',
+        'video/webm;codecs=vp9',
+        'video/webm',
+        'video/mp4',
+      ];
 
-  const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+  let mimeType = '';
+  for (const type of preferredTypes) {
+    try {
+      if (MediaRecorder.isTypeSupported(type)) {
+        mimeType = type;
+        break;
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  let recorder: MediaRecorder;
+  try {
+    recorder = mimeType
+      ? new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 2_500_000 })
+      : new MediaRecorder(stream);
+  } catch {
+    try {
+      recorder = new MediaRecorder(stream);
+      mimeType = recorder.mimeType || '';
+    } catch {
+      return null;
+    }
+  }
+
+  const finalMime = recorder.mimeType || mimeType || 'video/webm';
+  const ext = finalMime.toLowerCase().includes('mp4') ? 'mp4' : 'webm';
   const chunks: BlobPart[] = [];
+
   recorder.ondataavailable = (ev) => {
     if (ev.data && ev.data.size > 0) chunks.push(ev.data);
   };
 
   return new Promise((resolve) => {
-    let rafId = 0;
+    let finished = false;
+    let timerId = 0;
+    let safetyId = 0;
     const startMs = performance.now();
-    const totalMs = durationSec * 1000;
+    const totalMs = Math.max(3, Math.min(20, durationSec)) * 1000;
+
+    const cleanup = () => {
+      if (timerId) window.clearInterval(timerId);
+      if (safetyId) window.clearTimeout(safetyId);
+      try {
+        videoStream.getTracks().forEach((t) => t.stop());
+      } catch {
+        // ignore
+      }
+    };
+
+    const finishWithResult = (result: { blob: Blob; ext: string } | null) => {
+      if (finished) return;
+      finished = true;
+      cleanup();
+      resolve(result);
+    };
 
     recorder.onstop = () => {
-      cancelAnimationFrame(rafId);
-      const blob = new Blob(chunks, { type: mimeType || 'video/webm' });
-      resolve(blob.size > 0 ? { blob, ext } : null);
+      const blob = new Blob(chunks, { type: finalMime });
+      onProgress?.(100);
+      finishWithResult(blob.size > 0 ? { blob, ext } : null);
     };
 
     recorder.onerror = () => {
-      cancelAnimationFrame(rafId);
-      resolve(null);
+      finishWithResult(null);
     };
 
-    recorder.start(150);
+    try {
+      recorder.start(250);
+    } catch {
+      finishWithResult(null);
+      return;
+    }
 
-    const step = async (now: number) => {
-      const elapsed = now - startMs;
+    const pumpFrame = () => {
+      if (finished) return;
+      const elapsed = performance.now() - startMs;
       const tSec = elapsed / 1000;
-      onProgress?.(Math.min(100, Math.round((elapsed / totalMs) * 100)));
-      await renderFrameToCanvas(offscreen, config, profile, tSec);
-      if (elapsed >= totalMs) {
-        if (recorder.state !== 'inactive') recorder.stop();
-        return;
+      paintFrameSync(ctx, width, height, config, profile, bgImg, avatarImg, tSec);
+
+      // Push explicit frame for browsers supporting CanvasCaptureMediaStreamTrack
+      const maybeReq = videoTrack as MediaStreamTrack & { requestFrame?: () => void };
+      if (typeof maybeReq.requestFrame === 'function') {
+        try {
+          maybeReq.requestFrame();
+        } catch {
+          // ignore
+        }
       }
-      rafId = requestAnimationFrame(step);
+
+      onProgress?.(Math.min(99, Math.round((elapsed / totalMs) * 100)));
+
+      if (elapsed >= totalMs) {
+        if (timerId) window.clearInterval(timerId);
+        timerId = 0;
+        try {
+          if (recorder.state === 'recording') {
+            recorder.requestData();
+            recorder.stop();
+          } else {
+            finishWithResult(null);
+          }
+        } catch {
+          finishWithResult(null);
+        }
+      }
     };
 
-    rafId = requestAnimationFrame(step);
+    pumpFrame();
+    timerId = window.setInterval(pumpFrame, 33);
+    // Hard safety net so recording promise can never hang forever
+    safetyId = window.setTimeout(() => {
+      if (!finished) {
+        try {
+          if (recorder.state === 'recording') recorder.stop();
+          else finishWithResult(null);
+        } catch {
+          finishWithResult(null);
+        }
+      }
+    }, totalMs + 3500);
   });
 }
 
