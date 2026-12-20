@@ -1,4 +1,4 @@
-import { ChevronDown, Music2, Volume2, VolumeX } from 'lucide-react';
+import { ChevronDown, Music2, VolumeX } from 'lucide-react';
 import { useState } from 'react';
 import { HANUMAN_SONGS, SoundTrack } from '../data/soundTracks';
 
@@ -42,8 +42,22 @@ export function SoundControlBar({
             }`}
             aria-label={isMuted ? 'Unmute background sound' : 'Mute background sound'}
           >
-            {isMuted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
-            {isMuted ? 'Unmute' : 'Sound On'}
+            {isMuted ? (
+              <VolumeX className="h-3.5 w-3.5" />
+            ) : (
+              <span className="inline-flex h-3.5 items-end gap-[2px]" aria-hidden="true">
+                <span className="animate-eq-bar h-full w-[2.5px] rounded-full bg-[#12110E]" />
+                <span
+                  className="animate-eq-bar h-full w-[2.5px] rounded-full bg-[#12110E]"
+                  style={{ animationDelay: '0.18s' }}
+                />
+                <span
+                  className="animate-eq-bar h-full w-[2.5px] rounded-full bg-[#12110E]"
+                  style={{ animationDelay: '0.36s' }}
+                />
+              </span>
+            )}
+            {isMuted ? 'Unmute' : 'Playing'}
           </button>
 
           <button

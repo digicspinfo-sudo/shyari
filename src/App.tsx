@@ -10,6 +10,7 @@ import {
   LogOut,
   Plus,
   Search,
+  Settings,
   Share2,
   Trash2,
   UserRound,
@@ -22,7 +23,7 @@ import { BrandEmblem, BrandWordmark } from './components/BrandLogo';
 import { FrameCardPreview } from './components/FrameCardPreview';
 import { HeroCardDeck } from './components/HeroCardDeck';
 import { PolicyModal } from './components/PolicyModal';
-import { ProfileBar } from './components/ProfileBar';
+import { SettingsModal } from './components/SettingsModal';
 import { StudioModal } from './components/StudioModal';
 import { TopBar } from './components/TopBar';
 import {
@@ -133,7 +134,7 @@ const FEATURE_ITEMS = [
   {
     icon: Building2,
     title: 'Made for personal & business',
-    body: 'Share wishes with your photo, or switch to Business mode to stamp your logo, phone number, and city.',
+    body: 'Share wishes with your photo, or switch to Business mode to stamp your photo, phone number, and city.',
   },
   {
     icon: Languages,
@@ -188,6 +189,8 @@ export default function App() {
   const pendingActionRef = useRef<PendingAction>(null);
 
   const [policyModal, setPolicyModal] = useState<'privacy' | 'terms' | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<'profile' | 'terms'>('profile');
   const [studioOpen, setStudioOpen] = useState(false);
   const [studioConfig, setStudioConfig] = useState<StudioConfig>(() =>
     templateToStudioConfig(TEMPLATES[0], DEFAULT_PROFILE)
@@ -208,10 +211,9 @@ export default function App() {
     }, 60);
   };
 
-  const scrollToProfile = () => {
-    setTimeout(() => {
-      document.getElementById('profile')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, 60);
+  const openProfileSettings = () => {
+    setSettingsTab('profile');
+    setSettingsOpen(true);
   };
 
   const requireLogin = (
@@ -269,7 +271,7 @@ export default function App() {
         const currentUser = getCurrentSession();
         if (currentUser) saveProfile(currentUser.id, nextBiz);
         setActiveCategory('business');
-        scrollToProfile();
+        openProfileSettings();
         break;
       }
     }
@@ -352,7 +354,7 @@ export default function App() {
     if (
       !requireLogin(
         { type: 'open-business' },
-        'Sign in to set up your business profile, logo, and branded posters.'
+        'Sign in to set up your business profile, photo, and branded posters.'
       )
     ) {
       return;
@@ -363,7 +365,7 @@ export default function App() {
       defaultFrameStyle: 'business-strip',
     });
     setActiveCategory('business');
-    scrollToProfile();
+    openProfileSettings();
   };
 
   const openTemplateInStudio = (template: TemplateItem) => {
@@ -492,6 +494,10 @@ export default function App() {
       <TopBar
         user={user}
         onPrimaryAction={handlePrimaryAction}
+        onOpenSettings={(tab = 'profile') => {
+          setSettingsTab(tab);
+          setSettingsOpen(true);
+        }}
         onOpenPolicy={() => setPolicyModal('privacy')}
         onLogout={handleLogout}
       />
@@ -628,6 +634,17 @@ export default function App() {
                   )}
                   <button
                     type="button"
+                    onClick={() => {
+                      setSettingsTab('profile');
+                      setSettingsOpen(true);
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/14 bg-[#1A1916] px-3.5 py-2.5 text-sm font-semibold text-[#F4DA9E] hover:border-[#E9C67B]"
+                  >
+                    <Settings className="h-4 w-4" />
+                    Settings
+                  </button>
+                  <button
+                    type="button"
                     onClick={handleLogout}
                     className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/14 bg-[#1A1916] px-4 py-2.5 text-sm font-medium text-[#D6D2C9] hover:border-white/30 hover:text-white"
                   >
@@ -637,11 +654,8 @@ export default function App() {
                 </div>
               </div>
 
-              {/* One-Time Profile Setup */}
-              <ProfileBar profile={profile} onChange={handleProfileChange} onNotify={notify} />
-
-              {/* Templates Explorer */}
-              <div className="mt-12">
+              {/* Templates Explorer (Profile & Terms now tucked cleanly inside Settings icon) */}
+              <div className="mt-4">
                 <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
                   <div>
                     <h3 className="font-display text-2xl font-bold text-[#F7F5F0]">
@@ -852,6 +866,11 @@ export default function App() {
                               fontStyle={template.fontStyle}
                               profile={profile}
                               aspectClass="aspect-[4/5]"
+                              animated={Boolean(
+                                template.theme ||
+                                  template.category === 'devotion' ||
+                                  template.category === 'festivals'
+                              )}
                               compact
                             />
                           </button>
@@ -1070,7 +1089,7 @@ export default function App() {
                 {
                   num: '02',
                   title: 'Add your name & photo',
-                  body: 'Enter your personal details or upload your business logo, phone number, and city once.',
+                  body: 'Enter your personal details or upload your photo, phone number, and city once in Settings.',
                 },
                 {
                   num: '03',
@@ -1170,7 +1189,7 @@ export default function App() {
                 Set up your business profile once. Every template becomes your ad.
               </h2>
               <p className="mt-5 max-w-lg text-base leading-relaxed text-[#C4C0B6]">
-                Add your logo, shop name, phone number, and city. Festival greetings, customer thank-you notes, and seasonal offers come out branded and ready for WhatsApp Status — no designer needed.
+                Add your photo, shop name, phone number, and city in Settings. Festival greetings, customer thank-you notes, and devotional status posts come out branded and ready for WhatsApp — no designer needed.
               </p>
 
               <ul className="mt-7 space-y-3.5 text-sm text-[#D6D2C9]">
@@ -1291,6 +1310,20 @@ export default function App() {
           onProfileChange={handleProfileChange}
           onSave={handleSaveFrame}
           onClose={() => setStudioOpen(false)}
+          onNotify={notify}
+        />
+      )}
+
+      {/* Account Settings Modal (Profile, Photo, Personal/Business Mode, Terms & Conditions) */}
+      {user && (
+        <SettingsModal
+          isOpen={settingsOpen}
+          initialTab={settingsTab}
+          user={user}
+          profile={profile}
+          onChangeProfile={handleProfileChange}
+          onLogout={handleLogout}
+          onClose={() => setSettingsOpen(false)}
           onNotify={notify}
         />
       )}

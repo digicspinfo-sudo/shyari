@@ -1,5 +1,6 @@
 import { getBackgroundById } from '../data/templates';
 import { AspectRatioId, StudioConfig, UserProfile } from '../types';
+import { audioEngine } from './audioEngine';
 
 const imageCache = new Map<string, HTMLImageElement>();
 
@@ -185,10 +186,100 @@ function drawCornerAccent(
   ctx.restore();
 }
 
+function drawDivineAnimation(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  t: number,
+  theme: StudioConfig['theme'],
+  accentColor: string
+) {
+  const isChristmas = theme === 'christmas';
+  const isShiva = theme === 'shiva';
+  const isKrishna = theme === 'krishna';
+
+  // 1. Soft breathing divine halo behind main verse
+  const pulse = 0.5 + 0.5 * Math.sin(t * 1.45);
+  const haloR = width * (0.44 + pulse * 0.08);
+  const halo = ctx.createRadialGradient(
+    width * 0.5,
+    height * 0.36,
+    width * 0.04,
+    width * 0.5,
+    height * 0.36,
+    haloR
+  );
+  if (isShiva) {
+    halo.addColorStop(0, `rgba(180, 212, 255, ${0.14 + pulse * 0.1})`);
+    halo.addColorStop(1, 'rgba(180, 212, 255, 0)');
+  } else if (isKrishna) {
+    halo.addColorStop(0, `rgba(110, 215, 225, ${0.14 + pulse * 0.09})`);
+    halo.addColorStop(1, 'rgba(110, 215, 225, 0)');
+  } else {
+    halo.addColorStop(0, `rgba(255, 210, 118, ${0.18 + pulse * 0.12})`);
+    halo.addColorStop(1, 'rgba(255, 210, 118, 0)');
+  }
+  ctx.save();
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, width, height);
+
+  // 2. Floating golden sparks / marigold petals / snowflakes
+  const count = isChristmas ? 28 : 22;
+  for (let i = 0; i < count; i++) {
+    const seed = i * 97.13;
+    const baseX = ((Math.sin(seed) * 0.5 + 0.5) * 0.92 + 0.04) * width;
+    const speed = 0.085 + (i % 5) * 0.018;
+    const rawY = isChristmas
+      ? ((t * speed + (seed % 1)) % 1)
+      : (1 - ((t * speed + (seed % 1)) % 1));
+    const x = baseX + Math.sin(t * 1.1 + i * 0.9) * (width * 0.032);
+    const y = rawY * height;
+    const fade = Math.sin(rawY * Math.PI);
+    const r = (isChristmas ? 3.5 : 4.5) + (i % 4) * 2.2;
+
+    if (isChristmas) {
+      ctx.fillStyle = `rgba(255, 250, 235, ${0.72 * fade})`;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (i % 4 === 0 && !isShiva && !isKrishna) {
+      // Soft glowing saffron/marigold petal
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(t * 0.8 + i);
+      ctx.fillStyle = `rgba(246, 185, 68, ${0.68 * fade})`;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 1.7, r * 0.85, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else {
+      ctx.fillStyle =
+        isShiva
+          ? `rgba(218, 234, 255, ${0.75 * fade})`
+          : isKrishna
+            ? `rgba(180, 245, 215, ${0.74 * fade})`
+            : accentColor;
+      ctx.globalAlpha = 0.72 * fade;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+  }
+  ctx.restore();
+}
+
+export function isAnimatedTheme(category: StudioConfig['category'], theme?: StudioConfig['theme']): boolean {
+  return Boolean(
+    theme || category === 'devotion' || category === 'festivals'
+  );
+}
+
 export async function renderFrameToCanvas(
   canvas: HTMLCanvasElement,
   config: StudioConfig,
-  profile: UserProfile
+  profile: UserProfile,
+  animTimeSec?: number
 ): Promise<void> {
   const { width, height } = getCanvasDimensions(config.aspectRatio);
   if (canvas.width !== width) canvas.width = width;
@@ -197,7 +288,7 @@ export async function renderFrameToCanvas(
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  if (document.fonts?.ready) {
+  if (animTimeSec === undefined && document.fonts?.ready) {
     await document.fonts.ready;
   }
 
@@ -212,9 +303,7 @@ export async function renderFrameToCanvas(
 
   const bgUrl = config.customBgUrl || (bg.type === 'image' ? bg.imageUrl : undefined);
   const avatarUrl = profile.showPhoto
-    ? isBusiness
-      ? profile.businessLogoUrl || profile.photoUrl
-      : profile.photoUrl
+    ? profile.photoUrl || profile.businessLogoUrl
     : '';
 
   const [bgImg, avatarImg] = await Promise.all([
@@ -224,9 +313,18 @@ export async function renderFrameToCanvas(
 
   ctx.clearRect(0, 0, width, height);
 
-  // 1. Background fill
+  // 1. Background fill (with subtle Ken Burns zoom drift when animating)
   if (bgImg) {
-    drawCoverImage(ctx, bgImg, 0, 0, width, height, 0.5);
+    if (animTimeSec !== undefined) {
+      const zoom = 1.0 + 0.045 * (0.5 + 0.5 * Math.sin(animTimeSec * 0.6));
+      const drawW = width * zoom;
+      const drawH = height * zoom;
+      const dx = (width - drawW) / 2;
+      const dy = (height - drawH) / 2;
+      drawCoverImage(ctx, bgImg, dx, dy, drawW, drawH, 0.5);
+    } else {
+      drawCoverImage(ctx, bgImg, 0, 0, width, height, 0.5);
+    }
   } else {
     const stops = bg.gradientStops || ['#0F172A', '#1E293B', '#0B1120'];
     const grad = ctx.createLinearGradient(0, 0, width * 0.85, height);
@@ -270,6 +368,11 @@ export async function renderFrameToCanvas(
     }
     ctx.fillStyle = scrimGrad;
     ctx.fillRect(0, 0, width, height);
+  }
+
+  // 2b. Divine animated glow & floating sparks/petals/snow when animating
+  if (animTimeSec !== undefined) {
+    drawDivineAnimation(ctx, width, height, animTimeSec, config.theme, config.accentColor);
   }
 
   // Layout geometry
@@ -569,6 +672,80 @@ export async function exportCanvasAsPngBlob(
   await renderFrameToCanvas(offscreen, config, profile);
   return new Promise((resolve) => {
     offscreen.toBlob((blob) => resolve(blob), 'image/png', 1);
+  });
+}
+
+/**
+ * Records a 6-second animated HD status video (.webm) directly in the browser
+ * using canvas.captureStream(30) + MediaRecorder, optionally muxing live audio.
+ */
+export async function recordAnimatedStatusVideo(
+  config: StudioConfig,
+  profile: UserProfile,
+  durationSec = 6,
+  onProgress?: (pct: number) => void
+): Promise<{ blob: Blob; ext: string } | null> {
+  if (typeof MediaRecorder === 'undefined') return null;
+
+  const offscreen = document.createElement('canvas');
+  await renderFrameToCanvas(offscreen, config, profile, 0);
+  if (typeof offscreen.captureStream !== 'function') return null;
+
+  const videoStream = offscreen.captureStream(30);
+  const combinedTracks: MediaStreamTrack[] = [...videoStream.getVideoTracks()];
+  const audioStream = audioEngine.getAudioStream();
+  if (!audioEngine.getMuted() && audioStream) {
+    combinedTracks.push(...audioStream.getAudioTracks());
+  }
+  const stream = new MediaStream(combinedTracks);
+
+  const preferredTypes = [
+    'video/webm;codecs=vp9,opus',
+    'video/webm;codecs=vp8,opus',
+    'video/webm;codecs=vp9',
+    'video/webm',
+    'video/mp4',
+  ];
+  const mimeType = preferredTypes.find((type) => MediaRecorder.isTypeSupported(type)) || '';
+  const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
+
+  const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+  const chunks: BlobPart[] = [];
+  recorder.ondataavailable = (ev) => {
+    if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+  };
+
+  return new Promise((resolve) => {
+    let rafId = 0;
+    const startMs = performance.now();
+    const totalMs = durationSec * 1000;
+
+    recorder.onstop = () => {
+      cancelAnimationFrame(rafId);
+      const blob = new Blob(chunks, { type: mimeType || 'video/webm' });
+      resolve(blob.size > 0 ? { blob, ext } : null);
+    };
+
+    recorder.onerror = () => {
+      cancelAnimationFrame(rafId);
+      resolve(null);
+    };
+
+    recorder.start(150);
+
+    const step = async (now: number) => {
+      const elapsed = now - startMs;
+      const tSec = elapsed / 1000;
+      onProgress?.(Math.min(100, Math.round((elapsed / totalMs) * 100)));
+      await renderFrameToCanvas(offscreen, config, profile, tSec);
+      if (elapsed >= totalMs) {
+        if (recorder.state !== 'inactive') recorder.stop();
+        return;
+      }
+      rafId = requestAnimationFrame(step);
+    };
+
+    rafId = requestAnimationFrame(step);
   });
 }
 

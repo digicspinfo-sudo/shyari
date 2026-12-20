@@ -111,6 +111,56 @@
   scrollbar-width: none;
 }
 
+@keyframes eq-bounce {
+  0%, 100% {
+    transform: scaleY(0.32);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes float-spark {
+  0% {
+    transform: translateY(16px) scale(0.75);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.92;
+  }
+  80% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translateY(-76px) scale(1.1);
+    opacity: 0;
+  }
+}
+
+@keyframes aura-breathe {
+  0%, 100% {
+    opacity: 0.38;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.72;
+    transform: scale(1.06);
+  }
+}
+
+.animate-eq-bar {
+  animation: eq-bounce 0.7s ease-in-out infinite;
+  transform-origin: bottom;
+}
+
+.animate-float-spark {
+  animation: float-spark 4.6s ease-in-out infinite;
+}
+
+.animate-aura-breathe {
+  animation: aura-breathe 4.4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

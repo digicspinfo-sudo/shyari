@@ -17,6 +17,7 @@ interface FrameCardPreviewProps {
   aspectClass?: string;
   compact?: boolean;
   scrimOpacity?: number;
+  animated?: boolean;
 }
 
 function getInitials(name: string): string {
@@ -45,6 +46,7 @@ export function FrameCardPreview({
   aspectClass = 'aspect-[4/5]',
   compact = false,
   scrimOpacity,
+  animated = false,
 }: FrameCardPreviewProps) {
   const [bgError, setBgError] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
@@ -53,7 +55,7 @@ export function FrameCardPreview({
   const effectiveMode = modeOverride ?? profile.mode;
   const isBusiness = effectiveMode === 'business';
   const rawBgUrl = customBgUrl || (bg.type === 'image' ? bg.imageUrl : undefined);
-  const rawAvatarUrl = isBusiness ? profile.businessLogoUrl || profile.photoUrl : profile.photoUrl;
+  const rawAvatarUrl = profile.photoUrl || profile.businessLogoUrl;
 
   useEffect(() => {
     setBgError(false);
@@ -128,6 +130,34 @@ export function FrameCardPreview({
               : `linear-gradient(to bottom, rgba(8,9,12,${Math.max(0.32, scrim * 0.78)}) 0%, rgba(8,9,12,${Math.max(0.52, scrim * 1.06)}) 52%, rgba(8,9,12,${Math.min(0.94, scrim * 1.28)}) 100%)`,
           }}
         />
+      )}
+
+      {/* Subtle live divine aura & floating golden sparks for God / Festival status cards */}
+      {animated && !isLight && (
+        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+          <div
+            className="animate-aura-breathe absolute inset-x-0 top-[8%] mx-auto h-[58%] w-[88%] rounded-full blur-2xl"
+            style={{
+              background: `radial-gradient(circle, ${accentColor}44 0%, transparent 72%)`,
+            }}
+          />
+          {[0, 1, 2, 3, 4, 5].map((idx) => (
+            <span
+              key={idx}
+              className="animate-float-spark absolute rounded-full"
+              style={{
+                left: `${12 + idx * 15}%`,
+                bottom: `${16 + (idx % 3) * 14}%`,
+                width: idx % 2 === 0 ? '4px' : '3px',
+                height: idx % 2 === 0 ? '4px' : '3px',
+                backgroundColor: idx % 3 === 0 ? '#FFF7DC' : accentColor,
+                boxShadow: `0 0 8px ${accentColor}`,
+                animationDelay: `${idx * 0.75}s`,
+                animationDuration: `${4.1 + (idx % 3) * 0.9}s`,
+              }}
+            />
+          ))}
+        </div>
       )}
 
       {/* Clean double-line poetry frame */}

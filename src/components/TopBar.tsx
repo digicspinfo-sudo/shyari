@@ -1,4 +1,4 @@
-import { Menu, X } from 'lucide-react';
+import { Menu, Settings, X } from 'lucide-react';
 import { useState } from 'react';
 import { AuthUser } from '../types';
 import { BrandWordmark } from './BrandLogo';
@@ -6,11 +6,18 @@ import { BrandWordmark } from './BrandLogo';
 interface TopBarProps {
   user: AuthUser | null;
   onPrimaryAction: () => void;
+  onOpenSettings?: (tab?: 'profile' | 'terms') => void;
   onOpenPolicy: () => void;
   onLogout: () => void;
 }
 
-export function TopBar({ user, onPrimaryAction, onOpenPolicy, onLogout }: TopBarProps) {
+export function TopBar({
+  user,
+  onPrimaryAction,
+  onOpenSettings,
+  onOpenPolicy,
+  onLogout,
+}: TopBarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const navLinks = user
@@ -59,8 +66,19 @@ export function TopBar({ user, onPrimaryAction, onOpenPolicy, onLogout }: TopBar
           )}
         </nav>
 
-        {/* Zone 3: 1 primary gold action (visible on both mobile & desktop!) */}
+        {/* Zone 3: Settings icon (logged in) + 1 primary gold action */}
         <div className="flex shrink-0 items-center gap-2">
+          {user && onOpenSettings && (
+            <button
+              type="button"
+              onClick={() => onOpenSettings('profile')}
+              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-[#161512] text-[#E9C67B] transition-colors hover:border-[#E9C67B] hover:bg-[#1F1D17]"
+              aria-label="Open Settings, Profile & Terms"
+              title="Settings · Profile & Terms"
+            >
+              <Settings className="h-4.5 w-4.5" />
+            </button>
+          )}
           <button
             type="button"
             onClick={onPrimaryAction}
@@ -107,6 +125,31 @@ export function TopBar({ user, onPrimaryAction, onOpenPolicy, onLogout }: TopBar
                   {link.label}
                 </a>
               )
+            )}
+            {user && onOpenSettings && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    onOpenSettings('profile');
+                  }}
+                  className="flex min-h-[44px] items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-[#E9C67B] hover:bg-white/5"
+                >
+                  <Settings className="h-4 w-4" />
+                  Settings · Profile &amp; Photo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    onOpenSettings('terms');
+                  }}
+                  className="flex min-h-[44px] items-center rounded-lg px-3 py-2.5 text-left text-sm font-medium text-[#D8D4CB] hover:bg-white/5"
+                >
+                  Terms &amp; Conditions
+                </button>
+              </>
             )}
             {user && (
               <button

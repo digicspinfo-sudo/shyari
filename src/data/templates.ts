@@ -150,6 +150,33 @@ export const BACKGROUNDS: BackgroundPreset[] = [
     defaultScrim: 0.42,
   },
   {
+    id: 'img-shiva-mahadev',
+    label: 'Kailash Mahadev',
+    type: 'image',
+    imageUrl: '/src/assets/images/bg_shiva_mahadev_1797737616403.jpg',
+    defaultTextColor: '#FFFFFF',
+    defaultAccent: '#DCE6F5',
+    defaultScrim: 0.42,
+  },
+  {
+    id: 'img-krishna-flute',
+    label: 'Vrindavan Flute',
+    type: 'image',
+    imageUrl: '/src/assets/images/bg_krishna_flute_1797737616958.jpg',
+    defaultTextColor: '#FFFFFF',
+    defaultAccent: '#F5D280',
+    defaultScrim: 0.46,
+  },
+  {
+    id: 'img-ganesh-durga-glow',
+    label: 'Temple Diya Arch',
+    type: 'image',
+    imageUrl: '/src/assets/images/bg_ganesh_durga_glow_1797737617141.jpg',
+    defaultTextColor: '#FFFFFF',
+    defaultAccent: '#F6D38A',
+    defaultScrim: 0.44,
+  },
+  {
     id: 'grad-ink-midnight',
     label: 'Obsidian Gold',
     type: 'gradient',
@@ -626,12 +653,73 @@ const FEATURED_TEMPLATES: TemplateItem[] = [
   },
 ];
 
-export const TEMPLATES: TemplateItem[] = [
-  ...BHAKTI_CHRISTMAS_TEMPLATES,
-  ...FEATURED_TEMPLATES,
-  ...generateExtraHindiTemplates(),
-  ...generateTemplateLibrary(),
-];
+function buildMixedDefaultFeed(
+  bhaktiFestivals: TemplateItem[],
+  featured: TemplateItem[],
+  rest: TemplateItem[]
+): TemplateItem[] {
+  // Prioritize a rich visual mix of God (Hanuman, Shiva, Ram, Krishna, Ganesh, Durga, Sai)
+  // & latest festivals (Christmas, New Year, Diwali, etc.) interleaved with featured cards
+  const godList = bhaktiFestivals.filter(
+    (t) =>
+      t.theme === 'hanuman' ||
+      t.theme === 'shiva' ||
+      t.theme === 'ram' ||
+      t.theme === 'krishna' ||
+      t.theme === 'ganesh' ||
+      t.theme === 'durga' ||
+      t.theme === 'sai'
+  );
+  const festList = bhaktiFestivals.filter(
+    (t) =>
+      t.theme === 'christmas' ||
+      t.theme === 'new-year' ||
+      t.theme === 'diwali' ||
+      t.theme === 'holi' ||
+      t.theme === 'eid' ||
+      t.theme === 'festival'
+  );
+
+  // Rotate deities so consecutive cards show varied gods & images
+  const deityOrder = ['hanuman', 'shiva', 'krishna', 'ganesh', 'ram', 'durga', 'sai'];
+  const rotatedGods: TemplateItem[] = [];
+  const buckets = deityOrder.map((d) => godList.filter((g) => g.theme === d));
+  const maxLen = Math.max(0, ...buckets.map((b) => b.length));
+  for (let i = 0; i < maxLen; i++) {
+    for (const b of buckets) {
+      if (b[i]) rotatedGods.push(b[i]);
+    }
+  }
+
+  const head: TemplateItem[] = [];
+  const used = new Set<string>();
+  const pushUnique = (item?: TemplateItem) => {
+    if (item && !used.has(item.id)) {
+      head.push(item);
+      used.add(item.id);
+    }
+  };
+
+  let gi = 0;
+  let fi = 0;
+  let si = 0;
+  while (gi < rotatedGods.length || fi < festList.length || si < featured.length) {
+    // Mostly God & latest festivals (2 god, 1 festival, 1 god, 1 featured)
+    pushUnique(rotatedGods[gi++]);
+    pushUnique(festList[fi++]);
+    pushUnique(rotatedGods[gi++]);
+    pushUnique(featured[si++]);
+  }
+
+  const tail = [...bhaktiFestivals, ...featured, ...rest].filter((t) => !used.has(t.id));
+  return [...head, ...tail];
+}
+
+export const TEMPLATES: TemplateItem[] = buildMixedDefaultFeed(
+  BHAKTI_CHRISTMAS_TEMPLATES,
+  FEATURED_TEMPLATES,
+  [...generateExtraHindiTemplates(), ...generateTemplateLibrary()]
+);
 
 export const TEMPLATE_COUNTS_BY_CATEGORY: Record<string, number> = TEMPLATES.reduce(
   (acc, item) => {

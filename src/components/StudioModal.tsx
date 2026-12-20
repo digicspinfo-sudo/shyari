@@ -6,10 +6,12 @@ import {
   Check,
   Copy,
   Download,
+  Film,
   ImagePlus,
   Lock,
   Music2,
   Share2,
+  Sparkles,
   Volume2,
   VolumeX,
   X,
@@ -33,6 +35,8 @@ import { audioEngine } from '../utils/audioEngine';
 import {
   exportCanvasAsPngBlob,
   getCanvasDimensions,
+  isAnimatedTheme,
+  recordAnimatedStatusVideo,
   renderFrameToCanvas,
   slugifyFilename,
 } from '../utils/canvasRenderer';
@@ -77,11 +81,15 @@ export function StudioModal({
     canEditTemplate ? 'text' : 'sound'
   );
   const [exporting, setExporting] = useState(false);
+  const [recordingPct, setRecordingPct] = useState<number | null>(null);
   const [copiedText, setCopiedText] = useState(false);
+  const [animateStatus, setAnimateStatus] = useState(() =>
+    isAnimatedTheme(config.category, config.theme)
+  );
 
   // Sound state — strictly MUTED by default until user clicks Unmute!
   const [isMuted, setIsMuted] = useState(true);
-  const [volume, setVolume] = useState(0.55);
+  const [volume, setVolume] = useState(0.8);
   const [selectedTrack, setSelectedTrack] = useState<SoundTrack>(() =>
     getDefaultTrackForTemplate(config.category, config.theme)
   );
@@ -93,13 +101,16 @@ export function StudioModal({
   );
   const isHanumanContext = config.theme === 'hanuman';
 
-  // Sync default matching sound whenever a new template is opened, while keeping default muted
+  // Sync default matching sound & animation whenever a new template is opened, keeping sound muted by default
   useEffect(() => {
     if (!isOpen) return;
     const defaultTrack = getDefaultTrackForTemplate(config.category, config.theme);
     setSelectedTrack(defaultTrack);
     setIsMuted(true);
     audioEngine.setMuted(true, defaultTrack);
+    audioEngine.setVolume(0.8);
+    setVolume(0.8);
+    setAnimateStatus(isAnimatedTheme(config.category, config.theme));
     setActiveTab((config.modeOverride ?? profile.mode) === 'business' ? 'text' : 'sound');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, config.templateId]);
@@ -126,10 +137,67 @@ export function StudioModal({
 
   useEffect(() => {
     if (!isOpen || !canvasRef.current) return;
-    renderFrameToCanvas(canvasRef.current, config, profile);
-  }, [isOpen, config, profile]);
+    const canvas = canvasRef.current;
+
+    if (!animateStatus) {
+      void renderFrameToCanvas(canvas, config, profile);
+      return;
+    }
+
+    let active = true;
+    let rafId = 0;
+    const startMs = performance.now();
+
+    const tick = (now: number) => {
+      if (!active) return;
+      const tSec = (now - startMs) / 1000;
+      void renderFrameToCanvas(canvas, config, profile, tSec);
+      rafId = requestAnimationFrame(tick);
+    };
+
+    void renderFrameToCanvas(canvas, config, profile, 0).then(() => {
+      if (active) rafId = requestAnimationFrame(tick);
+    });
+
+    return () => {
+      active = false;
+      cancelAnimationFrame(rafId);
+    };
+  }, [isOpen, config, profile, animateStatus]);
 
   if (!isOpen) return null;
+
+  const handleDownloadVideo = async () => {
+    setExporting(true);
+    setRecordingPct(0);
+    try {
+      const result = await recordAnimatedStatusVideo(config, profile, 6, (pct) =>
+        setRecordingPct(pct)
+      );
+      if (!result) {
+        onNotify('Animated video recording is not supported on this browser — use Download PNG.');
+        return;
+      }
+      const url = URL.createObjectURL(result.blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${slugifyFilename(config.title)}-status.${result.ext}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1200);
+      onNotify(
+        isMuted
+          ? `Downloaded 6s animated status video (.${result.ext})!`
+          : `Downloaded 6s animated status video with sound (.${result.ext})!`
+      );
+    } catch {
+      onNotify('Could not export status video. Please try Download PNG.');
+    } finally {
+      setRecordingPct(null);
+      setExporting(false);
+    }
+  };
 
   const handleToggleMute = () => {
     const nextMuted = !isMuted;
@@ -307,6 +375,19 @@ export function StudioModal({
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                onClick={() => setAnimateStatus((prev) => !prev)}
+                className={`inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                  animateStatus
+                    ? 'border-[#E9C67B] bg-[#E9C67B]/18 text-[#F4DA9E]'
+                    : 'border-white/15 bg-[#1C1B18] text-[#C4C0B6] hover:text-white'
+                }`}
+                title="Toggle divine animated aura & sparks"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">{animateStatus ? 'Animated' : 'Still'}</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => onSave(config)}
                 className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors duration-150 ${
                   isSaved
@@ -319,7 +400,10 @@ export function StudioModal({
               </button>
               <button
                 type="button"
-                onClick={onClose}
+                onClick={() => {
+                  audioEngine.stopAll();
+                  onClose();
+                }}
                 className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-white/12 text-[#C4C0B6] hover:bg-white/5 hover:text-white lg:hidden"
                 aria-label="Close studio"
               >
@@ -351,12 +435,22 @@ export function StudioModal({
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={handleDownload}
+                onClick={handleDownloadVideo}
                 disabled={exporting}
                 className="bg-gold-cta inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-bold text-[#12110E] transition-opacity hover:opacity-92 disabled:opacity-60"
               >
+                <Film className="h-4 w-4" />
+                {recordingPct !== null ? `Recording ${recordingPct}%` : 'Status Video'}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleDownload}
+                disabled={exporting}
+                className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#E9C67B]/45 bg-[#1C1B18] px-3.5 py-2 text-sm font-semibold text-[#F4DA9E] transition-colors hover:border-[#E9C67B] disabled:opacity-60"
+              >
                 <Download className="h-4 w-4" />
-                {exporting ? 'Preparing...' : 'Download PNG'}
+                {exporting && recordingPct === null ? 'Saving...' : 'PNG'}
               </button>
 
               <button
@@ -979,7 +1073,7 @@ export function StudioModal({
                     onChange={(e) => onProfileChange({ ...profile, showPhoto: e.target.checked })}
                     className="h-4 w-4 rounded border-white/20 accent-[#E0BA6F]"
                   />
-                  Show photo or logo inside frame
+                  Show your photo inside frame
                 </label>
               </div>
             )}
