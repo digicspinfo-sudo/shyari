@@ -1,0 +1,94 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Bricolage Grotesque", "Noto Serif Devanagari", system-ui, sans-serif;
+  --font-serif: "Playfair Display", "Noto Serif Devanagari", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", "Noto Serif Devanagari", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-obsidian: #0A0A09;
+  --color-surface-dark: #141412;
+  --color-card-dark: #1A1916;
+  --color-gold: #E0BA6F;
+  --color-gold-bright: #ECCB87;
+  --color-gold-deep: #A67C2E;
+  --color-ivory: #FAF8F4;
+  --color-ink-light: #F7F5F0;
+  --color-muted-dark: #A3A097;
+  --color-ink-dark: #12110E;
+  --color-muted-light: #5E5B53;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: var(--color-obsidian);
+    color: var(--color-ink-light);
+  }
+
+  body {
+    overflow-x: hidden;
+    background-color: var(--color-obsidian);
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 2px;
+  }
+}
+
+.font-display {
+  font-family: "Bricolage Grotesque", "Noto Serif Devanagari", system-ui, sans-serif;
+}
+
+.font-poetry {
+  font-family: "Playfair Display", "Noto Serif Devanagari", Georgia, serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-gold-gradient {
+  background: linear-gradient(135deg, #F5DFAC 0%, #E0BA6F 52%, #C99846 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.bg-gold-cta {
+  background: linear-gradient(135deg, #F0D493 0%, #E0B566 55%, #CE9C48 100%);
+}
+
+.hero-glow {
+  background: radial-gradient(
+    ellipse 55% 55% at 50% 50%,
+    rgba(224, 186, 111, 0.14) 0%,
+    rgba(224, 186, 111, 0.04) 48%,
+    rgba(10, 10, 9, 0) 75%
+  );
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

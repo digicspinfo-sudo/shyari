@@ -1,0 +1,6 @@
+{
+  "name": "ShayariFrame",
+  "description": "Create and share personalized Shayari, daily wishes, festival cards, devotionals, suvichar, and business posters with your name and photo in one tap.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
