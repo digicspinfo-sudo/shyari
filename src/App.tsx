@@ -471,19 +471,19 @@ export default function App() {
         {/* HERO SECTION — Obsidian Black & Gold with Animated Time & Season 3-Card Deck */}
         <section className="relative overflow-hidden">
           <div className="hero-glow animate-hero-glow pointer-events-none absolute top-10 right-0 h-[560px] w-[640px] lg:right-[4%]" />
-          <div className="mx-auto max-w-[1240px] px-5 pt-14 pb-20 sm:px-8 sm:pt-20 sm:pb-24">
-            <div className="grid grid-cols-1 items-center gap-14 lg:grid-cols-12 lg:gap-10">
+          <div className="mx-auto max-w-[1240px] px-4 pt-10 pb-14 sm:px-8 sm:pt-20 sm:pb-24">
+            <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-10">
               {/* Left Copy */}
               <div className="animate-fade-up relative z-10 lg:col-span-6">
-                <p className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider text-[#E0BA6F]">
+                <p className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider text-[#E9C67B]">
                   {user
                     ? `${user.name} · ${contextMeta.timeLabel} · ${contextMeta.seasonLabel}`
                     : `${contextMeta.timeLabel} · ${contextMeta.seasonLabel} · Web studio, no app required`}
                 </p>
 
                 <h1
-                  className="font-display mt-5 font-extrabold tracking-tight text-[#F7F5F0]"
-                  style={{ fontSize: 'clamp(2.75rem, 5.2vw, 4.4rem)', lineHeight: 1.03 }}
+                  className="font-display mt-4 font-extrabold tracking-tight text-white sm:mt-5"
+                  style={{ fontSize: 'clamp(2.2rem, 5.2vw, 4.4rem)', lineHeight: 1.06 }}
                 >
                   Your name.
                   <br />
@@ -492,7 +492,7 @@ export default function App() {
                   <span className="text-gold-gradient">On every shayari &amp; wish.</span>
                 </h1>
 
-                <p className="mt-6 max-w-lg text-base leading-relaxed text-[#A3A097] sm:text-[17px]">
+                <p className="mt-6 max-w-lg text-base leading-relaxed text-[#C4C0B6] sm:text-[17px]">
                   Ready-made templates for festivals, good mornings, shayari, devotion, and daily business wishes — personalized with your name and photo right inside your browser after login.
                 </p>
 
@@ -557,7 +557,7 @@ export default function App() {
                   <h2 className="font-display mt-1 text-3xl font-bold tracking-tight text-[#F7F5F0]">
                     Welcome, {user.name.split(' ')[0]}
                   </h2>
-                  <p className="mt-1 text-sm text-[#A3A097]">{user.email}</p>
+                  <p className="mt-1 text-sm text-[#C4C0B6]">{user.email}</p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -593,19 +593,19 @@ export default function App() {
                     <h3 className="font-display text-2xl font-bold text-[#F7F5F0]">
                       Ready-made templates
                     </h3>
-                    <p className="mt-1 text-sm text-[#A3A097]">
+                    <p className="mt-1 text-sm text-[#C4C0B6]">
                       Click any card to edit text, switch aspect ratio, and export 1080p PNG.
                     </p>
                   </div>
                   <div className="relative w-full md:w-72">
-                    <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#A3A097]" />
+                    <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#C4C0B6]" />
                     <input
                       type="search"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Search shayari, wishes..."
                       aria-label="Search templates"
-                      className="w-full rounded-lg border border-white/12 bg-[#141412] py-2 pr-3 pl-9 text-sm text-[#F7F5F0] placeholder-[#6E6B63] focus:border-[#E0BA6F] focus:outline-none"
+                      className="w-full rounded-lg border border-white/15 bg-[#141412] py-2 pr-3 pl-9 text-sm text-white placeholder-[#9E9A90] focus:border-[#E9C67B] focus:outline-none"
                     />
                   </div>
                 </div>
@@ -655,7 +655,7 @@ export default function App() {
                         className={`shrink-0 cursor-pointer whitespace-nowrap rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
                           activeLanguage === lang.id
                             ? 'bg-[#E0BA6F] text-[#12110E]'
-                            : 'text-[#A3A097] hover:text-white'
+                            : 'text-[#C4C0B6] hover:text-white'
                         }`}
                       >
                         {lang.label}
@@ -665,7 +665,7 @@ export default function App() {
                 </div>
 
                 {/* Count & Language Breakdown */}
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-[#A3A097]">
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-[#C4C0B6]">
                   <span className="tabular-nums">
                     Showing {visibleTemplates.length} of {filteredTemplates.length.toLocaleString()}{' '}
                     {filteredTemplates.length === 1 ? 'template' : 'templates'}
@@ -698,7 +698,7 @@ export default function App() {
                     <p className="font-display text-xl font-bold text-[#F7F5F0]">
                       No matching templates found
                     </p>
-                    <p className="mt-2 text-sm text-[#A3A097]">
+                    <p className="mt-2 text-sm text-[#C4C0B6]">
                       Try another category or start a blank card with your own lines.
                     </p>
                     <button
@@ -751,7 +751,7 @@ export default function App() {
                               <h4 className="truncate text-sm font-semibold text-[#F7F5F0]">
                                 {template.title}
                               </h4>
-                              <p className="mt-0.5 text-xs text-[#A3A097]">
+                              <p className="mt-0.5 text-xs text-[#C4C0B6]">
                                 {getCategoryLabel(template.category)} · {getLanguageLabel(template.language)}
                               </p>
                             </div>
@@ -762,7 +762,7 @@ export default function App() {
                                 className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border transition-colors ${
                                   isBookmarked
                                     ? 'border-[#E0BA6F] bg-[#E0BA6F] text-[#12110E]'
-                                    : 'border-white/12 bg-[#1A1916] text-[#A3A097] hover:text-white'
+                                    : 'border-white/12 bg-[#1A1916] text-[#C4C0B6] hover:text-white'
                                 }`}
                                 aria-label={isBookmarked ? 'Remove from saved' : 'Save template'}
                               >
@@ -771,7 +771,7 @@ export default function App() {
                               <button
                                 type="button"
                                 onClick={() => handleQuickDownload(template)}
-                                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-white/12 bg-[#1A1916] text-[#A3A097] hover:border-[#E0BA6F] hover:text-[#E0BA6F]"
+                                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-white/12 bg-[#1A1916] text-[#C4C0B6] hover:border-[#E0BA6F] hover:text-[#E0BA6F]"
                                 aria-label={`Download ${template.title}`}
                               >
                                 <Download className="h-3.5 w-3.5" />
@@ -792,7 +792,7 @@ export default function App() {
                         >
                           Load More Templates ({(filteredTemplates.length - visibleCount).toLocaleString()} left)
                         </button>
-                        <span className="text-xs text-[#A3A097] tabular-nums">
+                        <span className="text-xs text-[#C4C0B6] tabular-nums">
                           {visibleTemplates.length} of {filteredTemplates.length.toLocaleString()} loaded
                         </span>
                       </div>
@@ -839,14 +839,14 @@ export default function App() {
                             <h4 className="truncate text-sm font-semibold text-[#F7F5F0]">
                               {frame.title}
                             </h4>
-                            <p className="mt-0.5 text-xs text-[#A3A097]">
+                            <p className="mt-0.5 text-xs text-[#C4C0B6]">
                               {frame.aspectRatio} · {getCategoryLabel(frame.category)}
                             </p>
                           </div>
                           <button
                             type="button"
                             onClick={() => handleDeleteSaved(frame.id)}
-                            className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-white/12 bg-[#1A1916] text-[#A3A097] hover:border-red-400 hover:text-red-300"
+                            className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-white/12 bg-[#1A1916] text-[#C4C0B6] hover:border-red-400 hover:text-red-300"
                             aria-label={`Delete ${frame.title}`}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -867,7 +867,7 @@ export default function App() {
             <h2 className="font-display text-3xl font-bold tracking-tight text-[#F7F5F0] sm:text-4xl">
               A template for every moment
             </h2>
-            <p className="text-sm text-[#A3A097] tabular-nums">
+            <p className="text-sm text-[#C4C0B6] tabular-nums">
               {TEMPLATES.length.toLocaleString()}+ designs · {hindiEnglishPct}% Hindi &amp; English
             </p>
           </div>
@@ -885,7 +885,7 @@ export default function App() {
                   <span className="font-display text-[15px] font-bold text-[#F7F5F0] group-hover:text-[#E0BA6F]">
                     {cat.label}
                   </span>
-                  <span className="mt-1.5 text-xs text-[#A3A097] tabular-nums">
+                  <span className="mt-1.5 text-xs text-[#C4C0B6] tabular-nums">
                     {realCount} designs
                   </span>
                 </button>
@@ -895,7 +895,7 @@ export default function App() {
 
           {/* Language Selector Row */}
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            <span className="text-sm font-medium text-[#A3A097]">Available in</span>
+            <span className="text-sm font-medium text-[#C4C0B6]">Available in</span>
             {LANGUAGES.filter((l) => l.id !== 'all').map((lang) => (
               <button
                 key={lang.id}
@@ -907,7 +907,7 @@ export default function App() {
               </button>
             ))}
             {!user && (
-              <span className="ml-auto inline-flex items-center gap-1.5 text-xs text-[#A3A097]">
+              <span className="ml-auto inline-flex items-center gap-1.5 text-xs text-[#C4C0B6]">
                 <Lock className="h-3.5 w-3.5 text-[#E0BA6F]" />
                 Login required to edit &amp; download
               </span>
@@ -936,7 +936,7 @@ export default function App() {
                   <h3 className="font-display text-lg font-bold leading-snug text-[#F7F5F0]">
                     {item.title}
                   </h3>
-                  <p className="mt-2.5 text-sm leading-relaxed text-[#A3A097]">{item.body}</p>
+                  <p className="mt-2.5 text-sm leading-relaxed text-[#C4C0B6]">{item.body}</p>
                 </div>
               );
             })}
@@ -945,9 +945,9 @@ export default function App() {
 
         {/* SECTION: High-Contrast Ivory Rounded "HOW IT WORKS" Panel */}
         <section id="how-it-works" className="scroll-mt-20 mx-auto max-w-[1240px] px-5 pb-20 sm:px-8">
-          <div className="rounded-3xl bg-[#FAF8F4] px-7 py-12 text-[#12110E] sm:px-14 sm:py-16">
-            <p className="text-xs font-bold tracking-widest text-[#A67C2E]">HOW IT WORKS</p>
-            <h2 className="font-display mt-3 max-w-xl text-3xl font-extrabold tracking-tight text-[#12110E] sm:text-5xl sm:leading-[1.06]">
+          <div className="rounded-3xl bg-[#FAF8F4] px-5 py-10 text-[#151310] sm:px-14 sm:py-16">
+            <p className="text-xs font-bold tracking-widest text-[#8A621E]">HOW IT WORKS</p>
+            <h2 className="font-display mt-3 max-w-xl text-3xl font-extrabold tracking-tight text-[#151310] sm:text-5xl sm:leading-[1.06]">
               Four steps from sign-in to shared.
             </h2>
 
@@ -1060,7 +1060,7 @@ export default function App() {
               <h2 className="font-display mt-3 text-3xl font-extrabold tracking-tight text-[#F7F5F0] sm:text-5xl sm:leading-[1.08]">
                 Set up your business profile once. Every template becomes your ad.
               </h2>
-              <p className="mt-5 max-w-lg text-base leading-relaxed text-[#A3A097]">
+              <p className="mt-5 max-w-lg text-base leading-relaxed text-[#C4C0B6]">
                 Add your logo, shop name, phone number, and city. Festival greetings, customer thank-you notes, and seasonal offers come out branded and ready for WhatsApp Status — no designer needed.
               </p>
 
@@ -1124,7 +1124,7 @@ export default function App() {
           </a>
 
           <nav
-            className="flex flex-wrap items-center gap-6 text-xs font-medium text-[#A3A097]"
+            className="flex flex-wrap items-center gap-6 text-xs font-medium text-[#C4C0B6]"
             aria-label="Footer navigation"
           >
             <a href="#categories" className="hover:text-[#F7F5F0]">
@@ -1152,7 +1152,7 @@ export default function App() {
             </button>
           </nav>
 
-          <p className="text-xs text-[#6E6B63]">© 2026 ShayariFrame</p>
+          <p className="text-xs text-[#9E9A90]">© 2026 ShayariFrame</p>
         </div>
       </footer>
 

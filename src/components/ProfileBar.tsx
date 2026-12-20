@@ -62,7 +62,7 @@ export function ProfileBar({ profile, onChange, onNotify }: ProfileBarProps) {
           <h3 className="font-display mt-1.5 text-2xl font-bold tracking-tight text-[#F7F5F0]">
             Your identity on every frame
           </h3>
-          <p className="mt-1.5 text-sm leading-relaxed text-[#A3A097]">
+          <p className="mt-1.5 text-sm leading-relaxed text-[#C4C0B6]">
             Update once — your name, photo, or business details apply automatically to every template you open.
           </p>
 
@@ -73,7 +73,7 @@ export function ProfileBar({ profile, onChange, onNotify }: ProfileBarProps) {
               className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors duration-150 ${
                 !isBusiness
                   ? 'bg-[#E0BA6F] text-[#12110E]'
-                  : 'text-[#A3A097] hover:text-[#F7F5F0]'
+                  : 'text-[#C4C0B6] hover:text-[#F7F5F0]'
               }`}
             >
               <User className="h-3.5 w-3.5" />
@@ -85,7 +85,7 @@ export function ProfileBar({ profile, onChange, onNotify }: ProfileBarProps) {
               className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors duration-150 ${
                 isBusiness
                   ? 'bg-[#E0BA6F] text-[#12110E]'
-                  : 'text-[#A3A097] hover:text-[#F7F5F0]'
+                  : 'text-[#C4C0B6] hover:text-[#F7F5F0]'
               }`}
             >
               <Building2 className="h-3.5 w-3.5" />
@@ -141,7 +141,7 @@ export function ProfileBar({ profile, onChange, onNotify }: ProfileBarProps) {
                           : { ...profile, photoUrl: '' }
                       )
                     }
-                    className="cursor-pointer whitespace-nowrap px-2 py-2 text-xs font-medium text-[#A3A097] hover:text-white"
+                    className="cursor-pointer whitespace-nowrap px-2 py-2 text-xs font-medium text-[#C4C0B6] hover:text-white"
                   >
                     Remove
                   </button>
@@ -160,7 +160,7 @@ export function ProfileBar({ profile, onChange, onNotify }: ProfileBarProps) {
                 <button
                   type="button"
                   onClick={handleReset}
-                  className="ml-auto inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap px-2 py-1.5 text-xs font-medium text-[#A3A097] hover:text-white"
+                  className="ml-auto inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap px-2 py-1.5 text-xs font-medium text-[#C4C0B6] hover:text-white"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   Reset
@@ -180,7 +180,7 @@ export function ProfileBar({ profile, onChange, onNotify }: ProfileBarProps) {
                     value={profile.name}
                     onChange={(e) => onChange({ ...profile, name: e.target.value })}
                     placeholder="Your full name"
-                    className="w-full rounded-lg border border-white/12 bg-[#0B0B0A] px-3.5 py-2.5 text-sm text-[#F7F5F0] placeholder-[#6E6B63] focus:border-[#E0BA6F] focus:outline-none"
+                    className="w-full rounded-lg border border-white/12 bg-[#0B0B0A] px-3.5 py-2.5 text-sm text-[#F7F5F0] placeholder-[#9E9A90] focus:border-[#E0BA6F] focus:outline-none"
                   />
                 </div>
                 <div className="sm:col-span-6">
@@ -193,7 +193,7 @@ export function ProfileBar({ profile, onChange, onNotify }: ProfileBarProps) {
                     value={profile.tagline}
                     onChange={(e) => onChange({ ...profile, tagline: e.target.value })}
                     placeholder="Poet · @yourhandle"
-                    className="w-full rounded-lg border border-white/12 bg-[#0B0B0A] px-3.5 py-2.5 text-sm text-[#F7F5F0] placeholder-[#6E6B63] focus:border-[#E0BA6F] focus:outline-none"
+                    className="w-full rounded-lg border border-white/12 bg-[#0B0B0A] px-3.5 py-2.5 text-sm text-[#F7F5F0] placeholder-[#9E9A90] focus:border-[#E0BA6F] focus:outline-none"
                   />
                 </div>
               </>
@@ -209,7 +209,7 @@ export function ProfileBar({ profile, onChange, onNotify }: ProfileBarProps) {
                     value={profile.businessName}
                     onChange={(e) => onChange({ ...profile, businessName: e.target.value })}
                     placeholder="Your shop or brand"
-                    className="w-full rounded-lg border border-white/12 bg-[#0B0B0A] px-3.5 py-2.5 text-sm text-[#F7F5F0] placeholder-[#6E6B63] focus:border-[#E0BA6F] focus:outline-none"
+                    className="w-full rounded-lg border border-white/12 bg-[#0B0B0A] px-3.5 py-2.5 text-sm text-[#F7F5F0] placeholder-[#9E9A90] focus:border-[#E0BA6F] focus:outline-none"
                   />
                 </div>
                 <div className="sm:col-span-4">
@@ -222,7 +222,7 @@ export function ProfileBar({ profile, onChange, onNotify }: ProfileBarProps) {
                     value={profile.phone}
                     onChange={(e) => onChange({ ...profile, phone: e.target.value })}
                     placeholder="+91 98765 43210"
-                    className="w-full rounded-lg border border-white/12 bg-[#0B0B0A] px-3.5 py-2.5 text-sm text-[#F7F5F0] placeholder-[#6E6B63] focus:border-[#E0BA6F] focus:outline-none"
+                    className="w-full rounded-lg border border-white/12 bg-[#0B0B0A] px-3.5 py-2.5 text-sm text-[#F7F5F0] placeholder-[#9E9A90] focus:border-[#E0BA6F] focus:outline-none"
                   />
                 </div>
                 <div className="sm:col-span-4">
@@ -235,7 +235,7 @@ export function ProfileBar({ profile, onChange, onNotify }: ProfileBarProps) {
                     value={profile.handle}
                     onChange={(e) => onChange({ ...profile, handle: e.target.value })}
                     placeholder="Jaipur · @yourbrand"
-                    className="w-full rounded-lg border border-white/12 bg-[#0B0B0A] px-3.5 py-2.5 text-sm text-[#F7F5F0] placeholder-[#6E6B63] focus:border-[#E0BA6F] focus:outline-none"
+                    className="w-full rounded-lg border border-white/12 bg-[#0B0B0A] px-3.5 py-2.5 text-sm text-[#F7F5F0] placeholder-[#9E9A90] focus:border-[#E0BA6F] focus:outline-none"
                   />
                 </div>
               </>
@@ -244,7 +244,7 @@ export function ProfileBar({ profile, onChange, onNotify }: ProfileBarProps) {
             <div className="sm:col-span-12">
               <div className="mb-2 flex items-center justify-between">
                 <span className="text-xs font-medium text-[#C8C4BA]">Default frame layout</span>
-                <span className="text-xs text-[#A3A097]">
+                <span className="text-xs text-[#C4C0B6]">
                   {FRAME_STYLES.find((f) => f.id === profile.defaultFrameStyle)?.description}
                 </span>
               </div>

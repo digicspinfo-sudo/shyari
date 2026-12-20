@@ -207,14 +207,14 @@ export function StudioModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/82 p-3 backdrop-blur-sm sm:p-6"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/84 p-0 backdrop-blur-sm sm:items-center sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-label="Frame Studio Editor"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[94vh] w-full max-w-[1160px] flex-col overflow-hidden rounded-2xl border border-[#E0BA6F]/22 bg-[#141412] shadow-2xl lg:h-[86vh] lg:flex-row"
+        className="flex h-[96vh] w-full max-w-[1160px] flex-col overflow-y-auto rounded-t-2xl border border-[#E9C67B]/25 bg-[#141412] shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-2xl lg:h-[86vh] lg:flex-row lg:overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Left: Live High-Res Canvas Stage */}
@@ -224,7 +224,7 @@ export function StudioModal({
               <h3 className="font-display truncate text-lg font-bold text-[#F7F5F0]">
                 {config.title || 'Custom Frame'}
               </h3>
-              <p className="font-mono text-[11px] text-[#A3A097] tabular-nums">
+              <p className="font-mono text-[11px] text-[#C4C0B6] tabular-nums">
                 {dims.width} × {dims.height} px · {config.aspectRatio}
               </p>
             </div>
@@ -244,7 +244,7 @@ export function StudioModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-white/12 text-[#A3A097] hover:bg-white/5 hover:text-white lg:hidden"
+                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-white/12 text-[#C4C0B6] hover:bg-white/5 hover:text-white lg:hidden"
                 aria-label="Close studio"
               >
                 <X className="h-4 w-4" />
@@ -252,15 +252,15 @@ export function StudioModal({
             </div>
           </div>
 
-          <div className="flex min-h-[290px] flex-1 items-center justify-center overflow-auto p-5 sm:p-8">
+          <div className="flex min-h-[240px] flex-1 items-center justify-center overflow-auto px-4 py-4 sm:min-h-[290px] sm:p-8">
             <canvas
               ref={canvasRef}
-              className="max-h-[52vh] w-auto max-w-full rounded-xl shadow-[0_24px_60px_rgba(0,0,0,0.65)] lg:max-h-[64vh]"
+              className="max-h-[38vh] w-auto max-w-full rounded-xl shadow-[0_24px_60px_rgba(0,0,0,0.7)] sm:max-h-[50vh] lg:max-h-[64vh]"
               aria-label="Live personalized ShayariFrame preview"
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-white/8 bg-[#141412] px-5 py-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-white/10 bg-[#141412] px-4 py-3 sm:px-5 sm:py-3.5">
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -297,7 +297,7 @@ export function StudioModal({
               <button
                 type="button"
                 onClick={handleCopyText}
-                className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap px-2.5 py-1.5 text-xs font-medium text-[#A3A097] hover:text-white"
+                className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap px-2.5 py-1.5 text-xs font-medium text-[#C4C0B6] hover:text-white"
               >
                 {copiedText ? <Check className="h-3.5 w-3.5 text-[#E0BA6F]" /> : <Copy className="h-3.5 w-3.5" />}
                 {copiedText ? 'Copied' : 'Copy Text'}
@@ -332,7 +332,7 @@ export function StudioModal({
                   className={`cursor-pointer whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition-colors duration-150 ${
                     activeTab === tab.id
                       ? 'bg-[#E0BA6F] text-[#12110E]'
-                      : 'text-[#A3A097] hover:text-[#F7F5F0]'
+                      : 'text-[#C4C0B6] hover:text-[#F7F5F0]'
                   }`}
                 >
                   {tab.label}
@@ -342,7 +342,7 @@ export function StudioModal({
             <button
               type="button"
               onClick={onClose}
-              className="hidden h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-white/12 text-[#A3A097] hover:bg-white/5 hover:text-white lg:inline-flex"
+              className="hidden h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-white/12 text-[#C4C0B6] hover:bg-white/5 hover:text-white lg:inline-flex"
               aria-label="Close studio"
             >
               <X className="h-4 w-4" />
@@ -369,7 +369,7 @@ export function StudioModal({
                         <div className="font-mono text-xs font-semibold tabular-nums">{r.label}</div>
                         <div
                           className={`text-[10px] ${
-                            config.aspectRatio === r.id ? 'text-[#12110E]/75' : 'text-[#A3A097]'
+                            config.aspectRatio === r.id ? 'text-[#12110E]/75' : 'text-[#C4C0B6]'
                           }`}
                         >
                           {r.sub}
@@ -403,7 +403,7 @@ export function StudioModal({
                     onChange={(e) => onChange({ ...config, lines: e.target.value })}
                     className="font-poetry w-full resize-none rounded-lg border border-white/12 bg-[#0B0B0A] px-3 py-2.5 text-base leading-relaxed text-[#F7F5F0] focus:border-[#E0BA6F] focus:outline-none"
                   />
-                  <p className="mt-1 text-[11px] text-[#A3A097]">
+                  <p className="mt-1 text-[11px] text-[#C4C0B6]">
                     Supports English, Hinglish, and हिन्दी (Devanagari).
                   </p>
                 </div>
@@ -429,7 +429,7 @@ export function StudioModal({
                         type="button"
                         onClick={() => onChange({ ...config, fontStyle: 'serif' })}
                         className={`flex-1 cursor-pointer rounded-md py-1.5 text-xs font-semibold ${
-                          config.fontStyle === 'serif' ? 'bg-[#E0BA6F] text-[#12110E]' : 'text-[#A3A097]'
+                          config.fontStyle === 'serif' ? 'bg-[#E0BA6F] text-[#12110E]' : 'text-[#C4C0B6]'
                         }`}
                       >
                         Serif
@@ -438,7 +438,7 @@ export function StudioModal({
                         type="button"
                         onClick={() => onChange({ ...config, fontStyle: 'sans' })}
                         className={`flex-1 cursor-pointer rounded-md py-1.5 text-xs font-semibold ${
-                          config.fontStyle === 'sans' ? 'bg-[#E0BA6F] text-[#12110E]' : 'text-[#A3A097]'
+                          config.fontStyle === 'sans' ? 'bg-[#E0BA6F] text-[#12110E]' : 'text-[#C4C0B6]'
                         }`}
                       >
                         Sans
@@ -452,7 +452,7 @@ export function StudioModal({
                         type="button"
                         onClick={() => onChange({ ...config, textAlign: 'center' })}
                         className={`flex flex-1 cursor-pointer items-center justify-center rounded-md py-1.5 ${
-                          config.textAlign === 'center' ? 'bg-[#E0BA6F] text-[#12110E]' : 'text-[#A3A097]'
+                          config.textAlign === 'center' ? 'bg-[#E0BA6F] text-[#12110E]' : 'text-[#C4C0B6]'
                         }`}
                         aria-label="Center align"
                       >
@@ -462,7 +462,7 @@ export function StudioModal({
                         type="button"
                         onClick={() => onChange({ ...config, textAlign: 'left' })}
                         className={`flex flex-1 cursor-pointer items-center justify-center rounded-md py-1.5 ${
-                          config.textAlign === 'left' ? 'bg-[#E0BA6F] text-[#12110E]' : 'text-[#A3A097]'
+                          config.textAlign === 'left' ? 'bg-[#E0BA6F] text-[#12110E]' : 'text-[#C4C0B6]'
                         }`}
                         aria-label="Left align"
                       >
@@ -634,7 +634,7 @@ export function StudioModal({
                       type="button"
                       onClick={() => onChange({ ...config, modeOverride: 'personal' })}
                       className={`flex-1 cursor-pointer rounded-md py-1.5 text-xs font-semibold ${
-                        effectiveMode === 'personal' ? 'bg-[#E0BA6F] text-[#12110E]' : 'text-[#A3A097]'
+                        effectiveMode === 'personal' ? 'bg-[#E0BA6F] text-[#12110E]' : 'text-[#C4C0B6]'
                       }`}
                     >
                       Personal
@@ -643,7 +643,7 @@ export function StudioModal({
                       type="button"
                       onClick={() => onChange({ ...config, modeOverride: 'business' })}
                       className={`flex-1 cursor-pointer rounded-md py-1.5 text-xs font-semibold ${
-                        effectiveMode === 'business' ? 'bg-[#E0BA6F] text-[#12110E]' : 'text-[#A3A097]'
+                        effectiveMode === 'business' ? 'bg-[#E0BA6F] text-[#12110E]' : 'text-[#C4C0B6]'
                       }`}
                     >
                       Business

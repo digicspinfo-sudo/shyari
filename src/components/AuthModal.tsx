@@ -84,7 +84,7 @@ export function AuthModal({
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-4 right-4 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-white/10 text-[#A3A097] transition-colors hover:bg-white/5 hover:text-white"
+          className="absolute top-4 right-4 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-white/10 text-[#C4C0B6] transition-colors hover:bg-white/5 hover:text-white"
           aria-label="Close login modal"
         >
           <X className="h-4 w-4" />
@@ -96,7 +96,7 @@ export function AuthModal({
           <h2 className="font-display mt-4 text-2xl font-bold tracking-tight text-[#F7F5F0]">
             {mode === 'login' ? 'Sign in to ShayariFrame' : 'Create your account'}
           </h2>
-          <p className="mt-1.5 text-sm text-[#A3A097]">
+          <p className="mt-1.5 text-sm text-[#C4C0B6]">
             {reason || 'All templates, editing, and downloads work right here on the website after login.'}
           </p>
         </div>
@@ -112,7 +112,7 @@ export function AuthModal({
             className={`cursor-pointer rounded-lg py-2 text-xs font-semibold transition-colors ${
               mode === 'login'
                 ? 'bg-[#E0BA6F] text-[#12110E]'
-                : 'text-[#A3A097] hover:text-[#F7F5F0]'
+                : 'text-[#C4C0B6] hover:text-[#F7F5F0]'
             }`}
           >
             Sign In
@@ -126,7 +126,7 @@ export function AuthModal({
             className={`cursor-pointer rounded-lg py-2 text-xs font-semibold transition-colors ${
               mode === 'signup'
                 ? 'bg-[#E0BA6F] text-[#12110E]'
-                : 'text-[#A3A097] hover:text-[#F7F5F0]'
+                : 'text-[#C4C0B6] hover:text-[#F7F5F0]'
             }`}
           >
             Create Account
@@ -146,7 +146,7 @@ export function AuthModal({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g., Riya Sharma"
-                className="w-full rounded-lg border border-white/12 bg-[#0B0B0A] px-3.5 py-2.5 text-sm text-[#F7F5F0] placeholder-[#6E6B63] focus:border-[#E0BA6F] focus:outline-none"
+                className="w-full rounded-lg border border-white/12 bg-[#0B0B0A] px-3.5 py-2.5 text-sm text-[#F7F5F0] placeholder-[#9E9A90] focus:border-[#E0BA6F] focus:outline-none"
               />
             </div>
           )}
@@ -163,7 +163,7 @@ export function AuthModal({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
-              className="w-full rounded-lg border border-white/12 bg-[#0B0B0A] px-3.5 py-2.5 text-sm text-[#F7F5F0] placeholder-[#6E6B63] focus:border-[#E0BA6F] focus:outline-none"
+              className="w-full rounded-lg border border-white/12 bg-[#0B0B0A] px-3.5 py-2.5 text-sm text-[#F7F5F0] placeholder-[#9E9A90] focus:border-[#E0BA6F] focus:outline-none"
             />
           </div>
 
@@ -181,12 +181,12 @@ export function AuthModal({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={mode === 'signup' ? 'Minimum 6 characters' : 'Enter your password'}
-                className="w-full rounded-lg border border-white/12 bg-[#0B0B0A] py-2.5 pr-10 pl-3.5 text-sm text-[#F7F5F0] placeholder-[#6E6B63] focus:border-[#E0BA6F] focus:outline-none"
+                className="w-full rounded-lg border border-white/12 bg-[#0B0B0A] py-2.5 pr-10 pl-3.5 text-sm text-[#F7F5F0] placeholder-[#9E9A90] focus:border-[#E0BA6F] focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer p-1 text-[#A3A097] hover:text-white"
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer p-1 text-[#C4C0B6] hover:text-white"
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -213,7 +213,7 @@ export function AuthModal({
           </button>
         </form>
 
-        <div className="mt-5 flex items-start gap-2 border-t border-white/8 pt-4 text-[11px] leading-relaxed text-[#A3A097]">
+        <div className="mt-5 flex items-start gap-2 border-t border-white/8 pt-4 text-[11px] leading-relaxed text-[#C4C0B6]">
           <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#E0BA6F]" />
           <span>
             Your account, photos, and saved frames are stored securely in this browser with hashed passwords — no external app needed.

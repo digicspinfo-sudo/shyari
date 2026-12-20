@@ -60,42 +60,41 @@ export function HeroCardDeck({
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
-      {/* Fanned animated stage */}
-      <div className="relative flex h-[385px] w-full max-w-[540px] items-center justify-center sm:h-[445px]">
+      {/* Fanned animated stage with safe mobile overflow framing */}
+      <div className="relative flex h-[340px] w-full max-w-[360px] items-center justify-center overflow-hidden sm:h-[445px] sm:max-w-[540px] sm:overflow-visible">
         {templates.map((template, idx) => {
-          // Circular shortest offset relative to activeIndex
           let offset = idx - activeIndex;
           if (offset > count / 2) offset -= count;
           if (offset < -count / 2) offset += count;
 
-          // Position states for Left (-1), Center (0), Right (+1), and Hidden background cards
           let transformClass = 'translate-x-0 scale-90 opacity-0 pointer-events-none z-0';
           let isInteractive = false;
 
           if (offset === 0) {
             transformClass =
-              'translate-x-0 translate-y-0 rotate-0 scale-100 opacity-100 z-30 shadow-[0_32px_70px_rgba(0,0,0,0.78)]';
+              'translate-x-0 translate-y-0 rotate-0 scale-100 opacity-100 z-30 shadow-[0_24px_60px_rgba(0,0,0,0.82)]';
             isInteractive = true;
           } else if (offset === -1) {
             transformClass =
-              '-translate-x-[58%] translate-y-3 -rotate-[10deg] scale-[0.86] opacity-95 z-20 shadow-[0_24px_54px_rgba(0,0,0,0.68)] hover:scale-[0.9] hover:-rotate-[7deg]';
+              '-translate-x-[34%] translate-y-2.5 -rotate-[7deg] scale-[0.82] opacity-90 z-20 shadow-[0_18px_42px_rgba(0,0,0,0.68)] sm:-translate-x-[58%] sm:translate-y-3 sm:-rotate-[10deg] sm:scale-[0.86] sm:opacity-95 sm:hover:scale-[0.9] sm:hover:-rotate-[7deg]';
             isInteractive = true;
           } else if (offset === 1) {
             transformClass =
-              'translate-x-[58%] translate-y-3 rotate-[10deg] scale-[0.86] opacity-95 z-20 shadow-[0_24px_54px_rgba(0,0,0,0.68)] hover:scale-[0.9] hover:rotate-[7deg]';
+              'translate-x-[34%] translate-y-2.5 rotate-[7deg] scale-[0.82] opacity-90 z-20 shadow-[0_18px_42px_rgba(0,0,0,0.68)] sm:translate-x-[58%] sm:translate-y-3 sm:rotate-[10deg] sm:scale-[0.86] sm:opacity-95 sm:hover:scale-[0.9] sm:hover:rotate-[7deg]';
             isInteractive = true;
           } else if (offset === -2) {
             transformClass =
-              '-translate-x-[74%] translate-y-6 -rotate-[16deg] scale-[0.76] opacity-0 z-10 pointer-events-none';
+              '-translate-x-[48%] translate-y-5 -rotate-[12deg] scale-[0.72] opacity-0 z-10 pointer-events-none sm:-translate-x-[74%]';
           } else {
             transformClass =
-              'translate-x-[74%] translate-y-6 rotate-[16deg] scale-[0.76] opacity-0 z-10 pointer-events-none';
+              'translate-x-[48%] translate-y-5 rotate-[12deg] scale-[0.72] opacity-0 z-10 pointer-events-none sm:translate-x-[74%]';
           }
 
           const bg = getBackgroundById(template.backgroundId);
           const footerColor = getCategoryFooterColor(template.category);
           const swatchColor = getCategorySwatchColor(template.category);
           const isLight = Boolean(bg.isLight);
+          const isHindi = template.language === 'hindi';
 
           return (
             <button
@@ -114,21 +113,21 @@ export function HeroCardDeck({
                   ? `Open ${template.title} in Studio`
                   : `Preview ${template.title}`
               }
-              className={`absolute w-[236px] cursor-pointer overflow-hidden rounded-[22px] bg-[#FAF8F4] p-2.5 text-left transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform sm:w-[274px] sm:p-3 ${transformClass}`}
+              className={`absolute w-[206px] cursor-pointer overflow-hidden rounded-[20px] bg-[#FAF8F4] p-2 text-left transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform sm:w-[274px] sm:rounded-[22px] sm:p-3 ${transformClass}`}
             >
-              {/* Crisp top header inside white card mat (matching reference screenshots) */}
-              <div className="mb-2 flex items-center gap-2 px-0.5">
+              {/* Crisp top header inside white card mat */}
+              <div className="mb-1.5 flex items-center gap-1.5 px-0.5 sm:mb-2 sm:gap-2">
                 <span
-                  className="h-3.5 w-3.5 shrink-0 rounded-[5px]"
+                  className="h-3 w-3 shrink-0 rounded-[4px] sm:h-3.5 sm:w-3.5 sm:rounded-[5px]"
                   style={{ backgroundColor: swatchColor }}
                 />
-                <span className="truncate text-[12px] font-bold tracking-tight text-[#1A1916]">
+                <span className="truncate text-[11px] font-bold tracking-tight text-[#171511] sm:text-[12px]">
                   {getCategoryLabel(template.category)}
                 </span>
               </div>
 
               {/* Clean rounded artwork window */}
-              <div className="overflow-hidden rounded-[14px]">
+              <div className="overflow-hidden rounded-[12px] sm:rounded-[14px]">
                 <div
                   className="relative aspect-[4/4.35] w-full overflow-hidden"
                   style={
@@ -152,34 +151,36 @@ export function HeroCardDeck({
                     style={{
                       background: isLight
                         ? 'linear-gradient(to bottom, rgba(255,255,255,0.22), rgba(255,255,255,0.45))'
-                        : 'linear-gradient(to bottom, rgba(10,12,16,0.38) 0%, rgba(10,12,16,0.58) 55%, rgba(10,12,16,0.72) 100%)',
+                        : 'linear-gradient(to bottom, rgba(8,10,14,0.44) 0%, rgba(8,10,14,0.62) 55%, rgba(8,10,14,0.78) 100%)',
                     }}
                   />
 
-                  <div className="relative z-10 flex h-full flex-col items-center justify-center px-4 text-center">
+                  <div className="relative z-10 flex h-full flex-col items-center justify-center px-3 text-center sm:px-4">
                     <span
-                      className="mb-2 text-[10px] font-semibold tracking-wider"
-                      style={{ color: template.accentColor || '#F0CA7A' }}
+                      className="mb-1.5 text-[9.5px] font-bold tracking-wider sm:mb-2 sm:text-[10px]"
+                      style={{ color: template.accentColor || '#F4DA9E' }}
                     >
                       {template.kicker}
                     </span>
                     <p
-                      className={`font-poetry line-clamp-4 whitespace-pre-line text-[15px] leading-[1.48] font-semibold sm:text-[17px] ${
-                        isLight ? 'text-[#141310]' : 'text-white'
-                      }`}
-                      style={!isLight ? { textShadow: '0 2px 10px rgba(0,0,0,0.42)' } : undefined}
+                      className={`font-poetry line-clamp-4 whitespace-pre-line font-semibold ${
+                        isHindi
+                          ? 'text-[13.5px] leading-[1.6] sm:text-[16px] sm:leading-[1.58]'
+                          : 'text-[13.5px] leading-[1.48] sm:text-[16.5px] sm:leading-[1.46]'
+                      } ${isLight ? 'text-[#171411]' : 'text-white'}`}
+                      style={!isLight ? { textShadow: '0 2px 12px rgba(0,0,0,0.5)' } : undefined}
                     >
                       {template.lines}
                     </p>
                   </div>
                 </div>
 
-                {/* Solid crisp Magic Share-style footer bar with Name + Circular Photo */}
+                {/* Solid crisp footer bar with Name + Circular Photo */}
                 <div
-                  className="flex items-center justify-between gap-2.5 px-3.5 py-2.5 text-white"
+                  className="flex items-center justify-between gap-2 px-3 py-2 text-white sm:gap-2.5 sm:px-3.5 sm:py-2.5"
                   style={{ backgroundColor: footerColor }}
                 >
-                  <span className="truncate text-[12px] font-semibold tracking-tight text-white/95">
+                  <span className="truncate text-[11px] font-semibold tracking-tight text-white sm:text-[12px]">
                     {displayName}
                   </span>
                   {avatarSrc ? (
@@ -187,10 +188,10 @@ export function HeroCardDeck({
                       src={avatarSrc}
                       alt={displayName}
                       referrerPolicy="no-referrer"
-                      className="h-7 w-7 shrink-0 rounded-full border-2 border-[#FAF8F4]/90 object-cover object-top"
+                      className="h-6 w-6 shrink-0 rounded-full border-[1.5px] border-white/95 object-cover object-top sm:h-7 sm:w-7 sm:border-2"
                     />
                   ) : (
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-[#FAF8F4]/90 bg-[#E0BA6F] text-[9px] font-bold text-[#12110E]">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-[1.5px] border-white/95 bg-[#E9C67B] text-[8.5px] font-bold text-[#12110E] sm:h-7 sm:w-7 sm:border-2 sm:text-[9px]">
                       {getInitials(displayName)}
                     </span>
                   )}
@@ -202,7 +203,7 @@ export function HeroCardDeck({
       </div>
 
       {/* Subtle clean carousel indicators & time/season label */}
-      <div className="mt-4 flex flex-col items-center gap-2.5">
+      <div className="mt-3 flex flex-col items-center gap-2 sm:mt-4 sm:gap-2.5">
         <div className="flex items-center gap-1.5" role="tablist" aria-label="Hero template preview selector">
           {templates.map((item, idx) => {
             const active = idx === activeIndex;
@@ -214,14 +215,14 @@ export function HeroCardDeck({
                 aria-selected={active}
                 aria-label={`Show ${item.title}`}
                 onClick={() => setActiveIndex(idx)}
-                className={`h-1.5 cursor-pointer rounded-full transition-all duration-300 ${
-                  active ? 'w-7 bg-[#E0BA6F]' : 'w-1.5 bg-white/25 hover:bg-white/45'
+                className={`h-2 cursor-pointer rounded-full transition-all duration-300 ${
+                  active ? 'w-7 bg-[#E9C67B]' : 'w-2 bg-white/30 hover:bg-white/55'
                 }`}
               />
             );
           })}
         </div>
-        <p className="text-xs text-[#A3A097]">
+        <p className="text-xs font-medium text-[#C4C0B6]">
           {context.greetingLine} · {context.seasonLabel}
         </p>
       </div>

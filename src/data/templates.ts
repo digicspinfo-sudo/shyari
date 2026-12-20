@@ -1,4 +1,5 @@
 import { BackgroundPreset, CategoryId, FrameStyleId, LanguageId, TemplateItem, UserProfile } from '../types';
+import { generateExtraHindiTemplates } from './hindiTemplatesExtra';
 import { generateTemplateLibrary } from './templateLibrary';
 
 export const DEFAULT_AVATAR_URL = '/src/assets/images/avatar_sample_poet_1797707000752.jpg';
@@ -548,6 +549,7 @@ const FEATURED_TEMPLATES: TemplateItem[] = [
 
 export const TEMPLATES: TemplateItem[] = [
   ...FEATURED_TEMPLATES,
+  ...generateExtraHindiTemplates(),
   ...generateTemplateLibrary(),
 ];
 

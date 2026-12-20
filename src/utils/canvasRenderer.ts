@@ -205,10 +205,10 @@ export async function renderFrameToCanvas(
   const effectiveMode = config.modeOverride ?? profile.mode;
   const isBusiness = effectiveMode === 'business';
   const isLight = !config.customBgUrl && Boolean(bg.isLight);
-  const textColor = isLight ? '#14161A' : '#FFFFFF';
-  const subTextColor = isLight ? 'rgba(20, 22, 26, 0.72)' : 'rgba(255, 255, 255, 0.78)';
-  const ruleColor = isLight ? 'rgba(20, 22, 26, 0.14)' : 'rgba(255, 255, 255, 0.2)';
-  const ringColor = isLight ? 'rgba(20, 22, 26, 0.18)' : 'rgba(255, 255, 255, 0.75)';
+  const textColor = isLight ? '#171411' : '#FFFFFF';
+  const subTextColor = isLight ? 'rgba(23, 20, 17, 0.78)' : 'rgba(255, 255, 255, 0.88)';
+  const ruleColor = isLight ? 'rgba(23, 20, 17, 0.16)' : 'rgba(255, 255, 255, 0.24)';
+  const ringColor = isLight ? 'rgba(23, 20, 17, 0.2)' : 'rgba(255, 255, 255, 0.88)';
 
   const bgUrl = config.customBgUrl || (bg.type === 'image' ? bg.imageUrl : undefined);
   const avatarUrl = profile.showPhoto
@@ -256,17 +256,17 @@ export async function renderFrameToCanvas(
     ctx.fillRect(0, 0, width, height);
   }
 
-  // 2. Scrim overlay for contrast
+  // 2. Scrim overlay for crisp high-contrast legibility
   if (config.scrimOpacity > 0) {
     const scrimGrad = ctx.createLinearGradient(0, 0, 0, height);
-    const alpha = Math.min(0.9, Math.max(0, config.scrimOpacity));
+    const alpha = Math.min(0.92, Math.max(0, config.scrimOpacity));
     if (isLight) {
-      scrimGrad.addColorStop(0, `rgba(255,255,255,${alpha * 0.4})`);
-      scrimGrad.addColorStop(1, `rgba(255,255,255,${alpha * 0.6})`);
+      scrimGrad.addColorStop(0, `rgba(255,255,255,${alpha * 0.3})`);
+      scrimGrad.addColorStop(1, `rgba(255,255,255,${alpha * 0.48})`);
     } else {
-      scrimGrad.addColorStop(0, `rgba(8, 10, 14, ${alpha * 0.72})`);
-      scrimGrad.addColorStop(0.5, `rgba(8, 10, 14, ${alpha})`);
-      scrimGrad.addColorStop(1, `rgba(8, 10, 14, ${Math.min(0.92, alpha * 1.18)})`);
+      scrimGrad.addColorStop(0, `rgba(8, 9, 12, ${Math.max(0.32, alpha * 0.78)})`);
+      scrimGrad.addColorStop(0.5, `rgba(8, 9, 12, ${Math.max(0.5, alpha * 1.06)})`);
+      scrimGrad.addColorStop(1, `rgba(8, 9, 12, ${Math.min(0.94, alpha * 1.28)})`);
     }
     ctx.fillStyle = scrimGrad;
     ctx.fillRect(0, 0, width, height);
@@ -314,8 +314,9 @@ export async function renderFrameToCanvas(
       : config.aspectRatio === '4:5'
         ? 58
         : 52;
+  const isHindiText = /[\u0900-\u097F]/.test(config.lines);
   const fontSize = Math.round(basePoetrySize * config.fontSizeScale);
-  const lineHeight = Math.round(fontSize * 1.48);
+  const lineHeight = Math.round(fontSize * (isHindiText ? 1.62 : 1.5));
 
   const fontFamily =
     config.fontStyle === 'serif'

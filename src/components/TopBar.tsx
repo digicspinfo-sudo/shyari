@@ -28,14 +28,14 @@ export function TopBar({ user, onPrimaryAction, onOpenPolicy, onLogout }: TopBar
       ];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/8 bg-[#0A0A09]/92 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-[1240px] items-center justify-between gap-8 px-5 sm:px-8">
+    <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0A0A09]/95 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-[1240px] items-center justify-between gap-4 px-4 sm:gap-8 sm:px-8">
         {/* Zone 1: Brand mark */}
         <a href="#top" className="shrink-0 whitespace-nowrap focus-visible:rounded-lg">
-          <BrandWordmark emblemSize={34} textClassName="text-xl" />
+          <BrandWordmark emblemSize={32} textClassName="text-[19px] sm:text-xl" />
         </a>
 
-        {/* Zone 2: 4 clean single-line text links */}
+        {/* Zone 2: Clean single-line text links (desktop) */}
         <nav className="hidden items-center gap-7 md:flex" aria-label="Primary navigation">
           {navLinks.map((link) =>
             link.action ? (
@@ -43,7 +43,7 @@ export function TopBar({ user, onPrimaryAction, onOpenPolicy, onLogout }: TopBar
                 key={link.label}
                 type="button"
                 onClick={link.action}
-                className="shrink-0 cursor-pointer whitespace-nowrap border-b border-transparent py-1 text-sm font-medium text-[#C8C4BA] transition-colors duration-150 hover:border-[#E0BA6F] hover:text-white"
+                className="shrink-0 cursor-pointer whitespace-nowrap border-b border-transparent py-1 text-sm font-medium text-[#D8D4CB] transition-colors duration-150 hover:border-[#E9C67B] hover:text-white"
               >
                 {link.label}
               </button>
@@ -51,7 +51,7 @@ export function TopBar({ user, onPrimaryAction, onOpenPolicy, onLogout }: TopBar
               <a
                 key={link.label}
                 href={link.href}
-                className="shrink-0 whitespace-nowrap border-b border-transparent py-1 text-sm font-medium text-[#C8C4BA] transition-colors duration-150 hover:border-[#E0BA6F] hover:text-white"
+                className="shrink-0 whitespace-nowrap border-b border-transparent py-1 text-sm font-medium text-[#D8D4CB] transition-colors duration-150 hover:border-[#E9C67B] hover:text-white"
               >
                 {link.label}
               </a>
@@ -59,19 +59,19 @@ export function TopBar({ user, onPrimaryAction, onOpenPolicy, onLogout }: TopBar
           )}
         </nav>
 
-        {/* Zone 3: 1 primary gold action */}
+        {/* Zone 3: 1 primary gold action (visible on both mobile & desktop!) */}
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
             onClick={onPrimaryAction}
-            className="bg-gold-cta hidden shrink-0 cursor-pointer whitespace-nowrap rounded-full px-5 py-2 text-sm font-semibold text-[#12110E] shadow-[0_0_20px_rgba(224,186,111,0.18)] transition-opacity duration-150 hover:opacity-92 sm:inline-flex"
+            className="bg-gold-cta inline-flex shrink-0 cursor-pointer whitespace-nowrap rounded-full px-4 py-2 text-xs font-bold text-[#12110E] shadow-[0_0_20px_rgba(233,198,123,0.2)] transition-opacity duration-150 hover:opacity-92 sm:px-5 sm:text-sm"
           >
-            {user ? 'Open Studio' : 'Login'}
+            {user ? 'Studio' : 'Login'}
           </button>
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/12 text-[#F7F5F0] md:hidden"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 text-white md:hidden"
             aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={mobileOpen}
           >
@@ -82,7 +82,7 @@ export function TopBar({ user, onPrimaryAction, onOpenPolicy, onLogout }: TopBar
 
       {/* Mobile navigation drawer */}
       {mobileOpen && (
-        <div className="border-t border-white/8 bg-[#121210] px-5 py-4 md:hidden">
+        <div className="border-t border-white/10 bg-[#121210] px-4 py-3 md:hidden">
           <nav className="flex flex-col gap-1" aria-label="Mobile navigation">
             {navLinks.map((link) =>
               link.action ? (
@@ -93,7 +93,7 @@ export function TopBar({ user, onPrimaryAction, onOpenPolicy, onLogout }: TopBar
                     setMobileOpen(false);
                     link.action?.();
                   }}
-                  className="rounded-lg px-2 py-2.5 text-left text-sm font-medium text-[#F7F5F0] hover:bg-white/5"
+                  className="min-h-[44px] rounded-lg px-3 py-2.5 text-left text-sm font-medium text-white hover:bg-white/5"
                 >
                   {link.label}
                 </button>
@@ -102,22 +102,12 @@ export function TopBar({ user, onPrimaryAction, onOpenPolicy, onLogout }: TopBar
                   key={link.label}
                   href={link.href}
                   onClick={() => setMobileOpen(false)}
-                  className="rounded-lg px-2 py-2.5 text-sm font-medium text-[#F7F5F0] hover:bg-white/5"
+                  className="flex min-h-[44px] items-center rounded-lg px-3 py-2.5 text-sm font-medium text-white hover:bg-white/5"
                 >
                   {link.label}
                 </a>
               )
             )}
-            <button
-              type="button"
-              onClick={() => {
-                setMobileOpen(false);
-                onPrimaryAction();
-              }}
-              className="bg-gold-cta mt-2 w-full rounded-full px-4 py-2.5 text-sm font-semibold text-[#12110E]"
-            >
-              {user ? 'Open Studio' : 'Login'}
-            </button>
             {user && (
               <button
                 type="button"
@@ -125,7 +115,7 @@ export function TopBar({ user, onPrimaryAction, onOpenPolicy, onLogout }: TopBar
                   setMobileOpen(false);
                   onLogout();
                 }}
-                className="mt-1 w-full rounded-lg border border-white/10 py-2 text-xs font-medium text-[#A3A097]"
+                className="mt-1 min-h-[44px] w-full rounded-lg border border-white/14 py-2 text-sm font-medium text-[#D8D4CB]"
               >
                 Sign Out
               </button>

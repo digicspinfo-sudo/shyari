@@ -37,7 +37,7 @@ export function PolicyModal({ policy, onClose }: PolicyModalProps) {
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-4 right-4 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-white/10 text-[#A3A097] hover:bg-white/5 hover:text-white"
+          className="absolute top-4 right-4 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-white/15 text-[#C4C0B6] hover:bg-white/5 hover:text-white"
           aria-label="Close policy dialog"
         >
           <X className="h-4 w-4" />

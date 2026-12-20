@@ -9,15 +9,15 @@
 
   --color-obsidian: #0A0A09;
   --color-surface-dark: #141412;
-  --color-card-dark: #1A1916;
-  --color-gold: #E0BA6F;
-  --color-gold-bright: #ECCB87;
-  --color-gold-deep: #A67C2E;
+  --color-card-dark: #1C1B17;
+  --color-gold: #E9C67B;
+  --color-gold-bright: #F4DA9E;
+  --color-gold-deep: #8A621E;
   --color-ivory: #FAF8F4;
-  --color-ink-light: #F7F5F0;
-  --color-muted-dark: #A3A097;
-  --color-ink-dark: #12110E;
-  --color-muted-light: #5E5B53;
+  --color-ink-light: #FFFFFF;
+  --color-muted-dark: #C4C0B6;
+  --color-ink-dark: #151310;
+  --color-muted-light: #4D4940;
 }
 
 @layer base {
