@@ -1,4 +1,5 @@
 import { BackgroundPreset, CategoryId, FrameStyleId, LanguageId, TemplateItem, UserProfile } from '../types';
+import { generateTemplateLibrary } from './templateLibrary';
 
 export const DEFAULT_AVATAR_URL = '/src/assets/images/avatar_sample_poet_1797707000752.jpg';
 export const BRAND_LOGO_PATH = '/assets/aistudio/image_a5cb9cee.png';
@@ -150,9 +151,63 @@ export const BACKGROUNDS: BackgroundPreset[] = [
     defaultScrim: 0,
     isLight: true,
   },
+  {
+    id: 'grad-saffron-dawn',
+    label: 'Saffron Dawn',
+    type: 'gradient',
+    gradientStops: ['#3E1C0E', '#6B3414', '#1F0F08'],
+    defaultTextColor: '#FFF7EA',
+    defaultAccent: '#F6D38A',
+    defaultScrim: 0.14,
+  },
+  {
+    id: 'grad-midnight-indigo',
+    label: 'Midnight Indigo',
+    type: 'gradient',
+    gradientStops: ['#0D1429', '#1D294D', '#090D1C'],
+    defaultTextColor: '#F4F7FC',
+    defaultAccent: '#D9B978',
+    defaultScrim: 0.12,
+  },
+  {
+    id: 'grad-rose-mist',
+    label: 'Rose Dusk',
+    type: 'gradient',
+    gradientStops: ['#321722', '#522536', '#1D0D14'],
+    defaultTextColor: '#FDF4F6',
+    defaultAccent: '#F2C5CF',
+    defaultScrim: 0.12,
+  },
+  {
+    id: 'grad-teal-horizon',
+    label: 'Deep Teal',
+    type: 'gradient',
+    gradientStops: ['#0B2328', '#153E46', '#07161A'],
+    defaultTextColor: '#F2F9FA',
+    defaultAccent: '#DFC48A',
+    defaultScrim: 0.12,
+  },
+  {
+    id: 'grad-amber-ember',
+    label: 'Warm Ember',
+    type: 'gradient',
+    gradientStops: ['#2B180B', '#4B2B14', '#170D06'],
+    defaultTextColor: '#FDF6EC',
+    defaultAccent: '#F4CA74',
+    defaultScrim: 0.12,
+  },
+  {
+    id: 'grad-slate-steel',
+    label: 'Slate Night',
+    type: 'gradient',
+    gradientStops: ['#12161C', '#222A35', '#0B0E12'],
+    defaultTextColor: '#F4F6F8',
+    defaultAccent: '#E0BA6F',
+    defaultScrim: 0.1,
+  },
 ];
 
-export const TEMPLATES: TemplateItem[] = [
+const FEATURED_TEMPLATES: TemplateItem[] = [
   {
     id: 'gm-01',
     title: 'Golden Morning Wish',
@@ -490,6 +545,28 @@ export const TEMPLATES: TemplateItem[] = [
     textAlign: 'center',
   },
 ];
+
+export const TEMPLATES: TemplateItem[] = [
+  ...FEATURED_TEMPLATES,
+  ...generateTemplateLibrary(),
+];
+
+export const TEMPLATE_COUNTS_BY_CATEGORY: Record<string, number> = TEMPLATES.reduce(
+  (acc, item) => {
+    acc[item.category] = (acc[item.category] || 0) + 1;
+    return acc;
+  },
+  {} as Record<string, number>
+);
+
+export const TEMPLATE_COUNTS_BY_LANGUAGE: Record<Exclude<LanguageId, 'all'>, number> =
+  TEMPLATES.reduce(
+    (acc, item) => {
+      acc[item.language] = (acc[item.language] || 0) + 1;
+      return acc;
+    },
+    { hindi: 0, english: 0, hinglish: 0 }
+  );
 
 export function getBackgroundById(id: string): BackgroundPreset {
   return BACKGROUNDS.find((bg) => bg.id === id) || BACKGROUNDS[0];

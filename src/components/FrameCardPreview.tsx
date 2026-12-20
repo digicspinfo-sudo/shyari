@@ -58,8 +58,9 @@ export function FrameCardPreview({
   useEffect(() => {
     setAvatarError(false);
   }, [rawAvatarUrl]);
+
   const isLight = !customBgUrl && Boolean(bg.isLight);
-  const imgUrl = !bgError ? customBgUrl || (bg.type === 'image' ? bg.imageUrl : undefined) : undefined;
+  const imgUrl = !bgError ? rawBgUrl : undefined;
   const scrim = scrimOpacity ?? bg.defaultScrim;
 
   const displayName = isBusiness
@@ -69,29 +70,24 @@ export function FrameCardPreview({
     ? [profile.phone.trim(), profile.handle.trim()].filter(Boolean).join(' · ') || profile.tagline.trim()
     : profile.tagline.trim() || profile.handle.trim();
 
-  const avatarSrc =
-    profile.showPhoto && !avatarError
-      ? isBusiness
-        ? profile.businessLogoUrl || profile.photoUrl
-        : profile.photoUrl
-      : '';
+  const avatarSrc = profile.showPhoto && !avatarError ? rawAvatarUrl : '';
 
-  const textColor = isLight ? 'text-[#14161A]' : 'text-white';
-  const subTextColor = isLight ? 'text-[#14161A]/70' : 'text-white/75';
-  const ruleColor = isLight ? 'border-[#14161A]/15' : 'border-white/20';
+  const textColor = isLight ? 'text-[#141310]' : 'text-[#FAF8F4]';
+  const subTextColor = isLight ? 'text-[#141310]/68' : 'text-[#FAF8F4]/78';
+  const ruleColor = isLight ? 'border-[#141310]/14' : 'border-white/18';
 
   const gradientStyle = !imgUrl
     ? {
-        backgroundImage: `linear-gradient(155deg, ${bg.gradientStops?.[0] || '#0F172A'} 0%, ${
-          bg.gradientStops?.[1] || '#1E293B'
-        } 55%, ${bg.gradientStops?.[2] || '#0B1120'} 100%)`,
+        backgroundImage: `linear-gradient(155deg, ${bg.gradientStops?.[0] || '#0D0D0B'} 0%, ${
+          bg.gradientStops?.[1] || '#1C1914'
+        } 58%, ${bg.gradientStops?.[2] || '#080807'} 100%)`,
       }
     : undefined;
 
   return (
     <div
-      className={`relative w-full overflow-hidden rounded-xl ${aspectClass} select-none ${
-        isLight ? 'border border-[#E5E7EB]' : ''
+      className={`relative w-full overflow-hidden rounded-[14px] ${aspectClass} select-none ${
+        isLight ? 'border border-[#E6E0D4]' : ''
       }`}
       style={gradientStyle}
     >
@@ -102,7 +98,18 @@ export function FrameCardPreview({
           alt={kicker || 'Template background'}
           referrerPolicy="no-referrer"
           onError={() => setBgError(true)}
-          className="absolute inset-0 h-full w-full object-cover"
+          className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+        />
+      )}
+
+      {/* Soft inner atmospheric light wash for gradient cards */}
+      {!imgUrl && !isLight && (
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse 70% 55% at 50% 34%, rgba(255,255,255,0.065) 0%, rgba(0,0,0,0) 75%)',
+          }}
         />
       )}
 
@@ -112,44 +119,44 @@ export function FrameCardPreview({
           className="pointer-events-none absolute inset-0"
           style={{
             background: isLight
-              ? `linear-gradient(to bottom, rgba(255,255,255,${scrim * 0.35}), rgba(255,255,255,${scrim * 0.55}))`
-              : `linear-gradient(to bottom, rgba(8,10,14,${scrim * 0.68}) 0%, rgba(8,10,14,${scrim}) 52%, rgba(8,10,14,${Math.min(0.92, scrim * 1.18)}) 100%)`,
+              ? `linear-gradient(to bottom, rgba(255,255,255,${scrim * 0.3}), rgba(255,255,255,${scrim * 0.5}))`
+              : `linear-gradient(to bottom, rgba(8,9,12,${scrim * 0.72}) 0%, rgba(8,9,12,${Math.max(0.46, scrim)}) 52%, rgba(8,9,12,${Math.min(0.92, scrim * 1.24)}) 100%)`,
           }}
         />
       )}
 
-      {/* Subtle decorative double border for gallery-card frame */}
+      {/* Clean double-line poetry frame */}
       {frameStyle === 'gallery-card' && (
         <>
           <div
-            className="pointer-events-none absolute inset-3 border"
-            style={{ borderColor: isLight ? 'rgba(20,22,26,0.16)' : 'rgba(255,255,255,0.28)' }}
+            className="pointer-events-none absolute inset-3 rounded-[8px] border"
+            style={{ borderColor: isLight ? 'rgba(20,19,16,0.14)' : 'rgba(255,255,255,0.22)' }}
           />
           <div
-            className="pointer-events-none absolute inset-[17px] border"
-            style={{ borderColor: accentColor, opacity: 0.65 }}
+            className="pointer-events-none absolute inset-[17px] rounded-[5px] border"
+            style={{ borderColor: accentColor, opacity: 0.58 }}
           />
         </>
       )}
 
       {/* Foreground Content */}
       <div className="relative z-10 flex h-full flex-col justify-between">
-        {/* Main poetry area */}
+        {/* Clean poetry content */}
         <div
           className={`flex flex-1 flex-col justify-center ${
-            frameStyle === 'gallery-card' ? 'px-7 pt-7 pb-2' : compact ? 'px-5 pt-5 pb-2' : 'px-7 pt-7 pb-3'
+            frameStyle === 'gallery-card' ? 'px-7 pt-7 pb-2' : compact ? 'px-5 pt-6 pb-3' : 'px-7 pt-7 pb-3'
           } ${textAlign === 'center' ? 'items-center text-center' : 'items-start text-left'}`}
         >
           {kicker && (
-            <div className={`mb-3 flex flex-col ${textAlign === 'center' ? 'items-center' : 'items-start'}`}>
+            <div className={`mb-3.5 flex flex-col ${textAlign === 'center' ? 'items-center' : 'items-start'}`}>
               <span
-                className="text-[11px] font-semibold tracking-wide"
+                className="text-[10px] font-bold tracking-[0.06em]"
                 style={{ color: accentColor }}
               >
                 {kicker}
               </span>
               <span
-                className="mt-1.5 block h-[1.5px] w-7 rounded-full opacity-80"
+                className="mt-1.5 block h-[1.5px] w-8 rounded-full opacity-85"
                 style={{ backgroundColor: accentColor }}
               />
             </div>
@@ -158,24 +165,24 @@ export function FrameCardPreview({
           <p
             className={`whitespace-pre-line ${textColor} ${
               fontStyle === 'serif' ? 'font-poetry font-semibold' : 'font-sans font-semibold'
-            } ${compact ? 'text-[15px] leading-[1.48] sm:text-[16px]' : 'text-[20px] leading-[1.45] sm:text-[23px]'}`}
-            style={!isLight ? { textShadow: '0 2px 12px rgba(0,0,0,0.35)' } : undefined}
+            } ${compact ? 'text-[14.5px] leading-[1.55] sm:text-[15px]' : 'text-[19px] leading-[1.52] sm:text-[21px]'}`}
+            style={!isLight ? { textShadow: '0 2px 14px rgba(0,0,0,0.4)' } : undefined}
           >
             {lines}
           </p>
 
           {attribution && (
-            <p className={`mt-3 text-[11px] font-medium ${subTextColor}`}>— {attribution}</p>
+            <p className={`mt-3 text-[10.5px] font-medium ${subTextColor}`}>— {attribution}</p>
           )}
         </div>
 
-        {/* Identity Footer */}
+        {/* Crisp Identity Footer */}
         {frameStyle === 'business-strip' && (
           <div
             className="flex items-center gap-3 px-4 py-3 text-white"
             style={{
-              backgroundColor: isLight ? '#111318' : 'rgba(15,17,23,0.92)',
-              borderTop: `2.5px solid ${accentColor}`,
+              backgroundColor: isLight ? '#12110E' : 'rgba(14,14,12,0.92)',
+              borderTop: `2px solid ${accentColor}`,
             }}
           >
             {profile.showPhoto && (
@@ -189,19 +196,19 @@ export function FrameCardPreview({
               />
             )}
             <div className="min-w-0 flex-1">
-              <div className="font-poetry truncate text-sm font-semibold text-white">{displayName}</div>
+              <div className="font-poetry truncate text-[13.5px] font-semibold text-white">{displayName}</div>
               {displaySub && <div className="truncate text-[10px] text-white/75">{displaySub}</div>}
             </div>
           </div>
         )}
 
         {frameStyle === 'portrait-badge' && (
-          <div className="px-3.5 pb-3.5">
+          <div className="px-3 pb-3">
             <div
               className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 backdrop-blur-sm ${
                 isLight
-                  ? 'border-[#14161A]/12 bg-white/85'
-                  : 'border-white/18 bg-[#0E1016]/55'
+                  ? 'border-[#141310]/10 bg-white/88'
+                  : 'border-white/16 bg-[#0E0E0C]/62'
               }`}
             >
               {profile.showPhoto && (
@@ -215,15 +222,15 @@ export function FrameCardPreview({
                 />
               )}
               <div className="min-w-0 flex-1">
-                <div className={`font-poetry truncate text-[13px] font-semibold leading-tight ${textColor}`}>
+                <div className={`font-poetry truncate text-[12.5px] font-semibold leading-tight ${textColor}`}>
                   {displayName}
                 </div>
                 {displaySub && (
-                  <div className={`truncate text-[10px] leading-tight ${subTextColor}`}>{displaySub}</div>
+                  <div className={`mt-0.5 truncate text-[9.5px] leading-tight ${subTextColor}`}>{displaySub}</div>
                 )}
               </div>
               <span
-                className="hidden shrink-0 text-[9px] font-semibold tracking-wide sm:inline"
+                className="shrink-0 text-[9px] font-bold tracking-wide"
                 style={{ color: accentColor }}
               >
                 SF
@@ -247,11 +254,11 @@ export function FrameCardPreview({
                   />
                 )}
                 <div className="min-w-0">
-                  <div className={`font-poetry truncate text-[13px] font-semibold leading-tight ${textColor}`}>
+                  <div className={`font-poetry truncate text-[12.5px] font-semibold leading-tight ${textColor}`}>
                     {displayName}
                   </div>
                   {displaySub && (
-                    <div className={`truncate text-[10px] leading-tight ${subTextColor}`}>{displaySub}</div>
+                    <div className={`mt-0.5 truncate text-[9.5px] leading-tight ${subTextColor}`}>{displaySub}</div>
                   )}
                 </div>
               </div>
@@ -261,7 +268,11 @@ export function FrameCardPreview({
         )}
 
         {(frameStyle === 'gallery-card' || frameStyle === 'minimal-sign') && (
-          <div className={`flex items-center justify-center gap-2.5 ${frameStyle === 'gallery-card' ? 'px-6 pb-6' : 'px-5 pb-4'}`}>
+          <div
+            className={`flex items-center justify-center gap-2.5 ${
+              frameStyle === 'gallery-card' ? 'px-6 pb-6' : 'px-5 pb-4'
+            }`}
+          >
             {profile.showPhoto && (
               <AvatarThumb
                 src={avatarSrc}
@@ -273,11 +284,11 @@ export function FrameCardPreview({
               />
             )}
             <div className="min-w-0 text-left">
-              <div className={`font-poetry truncate text-[13px] font-semibold leading-tight ${textColor}`}>
+              <div className={`font-poetry truncate text-[12.5px] font-semibold leading-tight ${textColor}`}>
                 {displayName}
               </div>
               {displaySub && (
-                <div className={`truncate text-[10px] leading-tight ${subTextColor}`}>{displaySub}</div>
+                <div className={`mt-0.5 truncate text-[9.5px] leading-tight ${subTextColor}`}>{displaySub}</div>
               )}
             </div>
           </div>
@@ -310,13 +321,13 @@ function AvatarThumb({
         alt={name}
         referrerPolicy="no-referrer"
         onError={onError}
-        className={`${sizeClass} shrink-0 ${shapeClass} border border-white/60 object-cover object-top`}
+        className={`${sizeClass} shrink-0 ${shapeClass} border-[1.5px] border-white/75 object-cover object-top`}
       />
     );
   }
   return (
     <div
-      className={`${sizeClass} flex shrink-0 items-center justify-center ${shapeClass} border border-white/40 text-[10px] font-semibold text-white`}
+      className={`${sizeClass} flex shrink-0 items-center justify-center ${shapeClass} border border-white/40 text-[10px] font-bold text-white`}
       style={{ backgroundColor: accentColor }}
     >
       {getInitials(name)}

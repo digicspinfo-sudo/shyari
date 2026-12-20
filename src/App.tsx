@@ -18,6 +18,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AuthModal } from './components/AuthModal';
 import { BrandEmblem, BrandWordmark } from './components/BrandLogo';
 import { FrameCardPreview } from './components/FrameCardPreview';
+import { HeroCardDeck } from './components/HeroCardDeck';
 import { PolicyModal } from './components/PolicyModal';
 import { ProfileBar } from './components/ProfileBar';
 import { StudioModal } from './components/StudioModal';
@@ -29,6 +30,8 @@ import {
   LANGUAGES,
   SHOWCASE_CATEGORIES,
   TEMPLATES,
+  TEMPLATE_COUNTS_BY_CATEGORY,
+  TEMPLATE_COUNTS_BY_LANGUAGE,
   getBackgroundById,
   getCategoryLabel,
   getLanguageLabel,
@@ -43,6 +46,7 @@ import {
   UserProfile,
 } from './types';
 import { exportCanvasAsPngBlob, slugifyFilename } from './utils/canvasRenderer';
+import { getHeroDeckTemplates, getTimeAndSeasonContext } from './utils/timeSeason';
 import {
   getCurrentSession,
   loadProfile,
@@ -150,6 +154,24 @@ export default function App() {
   const [activeCategory, setActiveCategory] = useState<CategoryId>('all');
   const [activeLanguage, setActiveLanguage] = useState<LanguageId>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [forNowOnly, setForNowOnly] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(24);
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 60000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const contextMeta = useMemo(() => getTimeAndSeasonContext(now), [now]);
+  const heroDeckTemplates = useMemo(
+    () => getHeroDeckTemplates(TEMPLATES, contextMeta),
+    [contextMeta]
+  );
+
+  useEffect(() => {
+    setVisibleCount(24);
+  }, [activeCategory, activeLanguage, searchQuery, forNowOnly]);
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authInitialMode, setAuthInitialMode] = useState<'login' | 'signup'>('login');
@@ -395,7 +417,8 @@ export default function App() {
 
   const filteredTemplates = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return TEMPLATES.filter((t) => {
+    const list = TEMPLATES.filter((t) => {
+      if (forNowOnly && !contextMeta.priorityCategories.includes(t.category)) return false;
       if (activeCategory !== 'all' && t.category !== activeCategory) return false;
       if (activeLanguage !== 'all' && t.language !== activeLanguage) return false;
       if (!q) return true;
@@ -406,7 +429,25 @@ export default function App() {
         t.category.toLowerCase().includes(q)
       );
     });
-  }, [activeCategory, activeLanguage, searchQuery]);
+    if (forNowOnly) {
+      return [...list].sort(
+        (a, b) =>
+          contextMeta.priorityCategories.indexOf(a.category) -
+          contextMeta.priorityCategories.indexOf(b.category)
+      );
+    }
+    return list;
+  }, [activeCategory, activeLanguage, searchQuery, forNowOnly, contextMeta]);
+
+  const visibleTemplates = useMemo(
+    () => filteredTemplates.slice(0, visibleCount),
+    [filteredTemplates, visibleCount]
+  );
+
+  const hindiEnglishPct = useMemo(() => {
+    const combined = TEMPLATE_COUNTS_BY_LANGUAGE.hindi + TEMPLATE_COUNTS_BY_LANGUAGE.english;
+    return Math.round((combined / TEMPLATES.length) * 100);
+  }, []);
 
   const isCurrentStudioSaved = savedFrames.some(
     (item) =>
@@ -416,11 +457,6 @@ export default function App() {
         item.frameStyle === studioConfig.frameStyle &&
         item.backgroundId === studioConfig.backgroundId)
   );
-
-  // Hero 3 fanned preview templates
-  const leftHeroCard = TEMPLATES.find((t) => t.id === 'mo-01') || TEMPLATES[4];
-  const centerHeroCard = TEMPLATES.find((t) => t.id === 'gm-01') || TEMPLATES[0];
-  const rightHeroCard = TEMPLATES.find((t) => t.id === 'fe-01') || TEMPLATES[2];
 
   return (
     <div id="top" className="min-h-screen bg-[#0A0A09] text-[#F7F5F0]">
@@ -432,15 +468,17 @@ export default function App() {
       />
 
       <main>
-        {/* HERO SECTION — Obsidian Black & Gold with 3 Fanned Showcase Cards */}
+        {/* HERO SECTION — Obsidian Black & Gold with Animated Time & Season 3-Card Deck */}
         <section className="relative overflow-hidden">
-          <div className="hero-glow pointer-events-none absolute top-10 right-0 h-[560px] w-[640px] lg:right-[4%]" />
+          <div className="hero-glow animate-hero-glow pointer-events-none absolute top-10 right-0 h-[560px] w-[640px] lg:right-[4%]" />
           <div className="mx-auto max-w-[1240px] px-5 pt-14 pb-20 sm:px-8 sm:pt-20 sm:pb-24">
             <div className="grid grid-cols-1 items-center gap-14 lg:grid-cols-12 lg:gap-10">
               {/* Left Copy */}
-              <div className="relative z-10 lg:col-span-6">
+              <div className="animate-fade-up relative z-10 lg:col-span-6">
                 <p className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider text-[#E0BA6F]">
-                  {user ? `Signed in as ${user.name}` : 'Web studio · No app download required'}
+                  {user
+                    ? `${user.name} · ${contextMeta.timeLabel} · ${contextMeta.seasonLabel}`
+                    : `${contextMeta.timeLabel} · ${contextMeta.seasonLabel} · Web studio, no app required`}
                 </p>
 
                 <h1
@@ -490,88 +528,14 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Right: Fanned 3 White-Bordered Showcase Cards */}
-              <div className="relative flex min-h-[370px] items-center justify-center sm:min-h-[430px] lg:col-span-6">
-                {/* Left tilted card */}
-                <button
-                  type="button"
-                  onClick={() => openTemplateInStudio(leftHeroCard)}
-                  className="group absolute left-[2%] z-10 w-[180px] -rotate-10 cursor-pointer overflow-hidden rounded-2xl bg-white p-2 shadow-[0_24px_50px_rgba(0,0,0,0.65)] transition-transform duration-300 hover:z-30 hover:-rotate-6 hover:scale-105 sm:left-[6%] sm:w-[215px]"
-                  aria-label={`Preview ${leftHeroCard.title}`}
-                >
-                  <div className="mb-1.5 flex items-center gap-1.5 px-1 text-[10px] font-bold text-[#12110E]">
-                    <BrandEmblem size={14} className="rounded-sm border-none" />
-                    <span>Motivation</span>
-                  </div>
-                  <FrameCardPreview
-                    kicker={leftHeroCard.kicker}
-                    lines={leftHeroCard.lines}
-                    attribution=""
-                    backgroundId={leftHeroCard.backgroundId}
-                    accentColor={leftHeroCard.accentColor}
-                    frameStyle="portrait-badge"
-                    textAlign="center"
-                    fontStyle="serif"
-                    profile={profile}
-                    aspectClass="aspect-[3/4]"
-                    compact
-                  />
-                </button>
-
-                {/* Right tilted card */}
-                <button
-                  type="button"
-                  onClick={() => openTemplateInStudio(rightHeroCard)}
-                  className="group absolute right-[2%] z-10 w-[180px] rotate-10 cursor-pointer overflow-hidden rounded-2xl bg-white p-2 shadow-[0_24px_50px_rgba(0,0,0,0.65)] transition-transform duration-300 hover:z-30 hover:rotate-6 hover:scale-105 sm:right-[6%] sm:w-[215px]"
-                  aria-label={`Preview ${rightHeroCard.title}`}
-                >
-                  <div className="mb-1.5 flex items-center gap-1.5 px-1 text-[10px] font-bold text-[#12110E]">
-                    <BrandEmblem size={14} className="rounded-sm border-none" />
-                    <span>Festivals</span>
-                  </div>
-                  <FrameCardPreview
-                    kicker={rightHeroCard.kicker}
-                    lines={rightHeroCard.lines}
-                    attribution=""
-                    backgroundId={rightHeroCard.backgroundId}
-                    accentColor={rightHeroCard.accentColor}
-                    frameStyle="portrait-badge"
-                    textAlign="center"
-                    fontStyle="serif"
-                    profile={profile}
-                    aspectClass="aspect-[3/4]"
-                    compact
-                  />
-                </button>
-
-                {/* Center dominant card */}
-                <button
-                  type="button"
-                  onClick={() => openTemplateInStudio(centerHeroCard)}
-                  className="group relative z-20 w-[215px] cursor-pointer overflow-hidden rounded-2xl bg-white p-2.5 shadow-[0_32px_70px_rgba(0,0,0,0.8)] transition-transform duration-300 hover:-translate-y-1.5 hover:scale-[1.03] sm:w-[260px]"
-                  aria-label={`Preview ${centerHeroCard.title}`}
-                >
-                  <div className="mb-2 flex items-center justify-between px-1">
-                    <span className="flex items-center gap-1.5 text-[11px] font-bold text-[#12110E]">
-                      <BrandEmblem size={16} className="rounded-sm border-none" />
-                      <span>Good Morning</span>
-                    </span>
-                    <span className="text-[10px] font-semibold text-[#9E7328]">Edit</span>
-                  </div>
-                  <FrameCardPreview
-                    kicker={centerHeroCard.kicker}
-                    lines={centerHeroCard.lines}
-                    attribution=""
-                    backgroundId={centerHeroCard.backgroundId}
-                    accentColor={centerHeroCard.accentColor}
-                    frameStyle={profile.mode === 'business' ? 'business-strip' : 'portrait-badge'}
-                    textAlign="center"
-                    fontStyle="serif"
-                    profile={profile}
-                    aspectClass="aspect-[3/4]"
-                    compact
-                  />
-                </button>
+              {/* Right: Auto-Rotating Time & Season Aware 3-Card Deck */}
+              <div className="relative lg:col-span-6">
+                <HeroCardDeck
+                  templates={heroDeckTemplates}
+                  profile={profile}
+                  context={contextMeta}
+                  onSelectTemplate={openTemplateInStudio}
+                />
               </div>
             </div>
           </div>
@@ -649,13 +613,30 @@ export default function App() {
                 {/* Filters */}
                 <div className="mt-5 flex flex-col gap-3 border-b border-white/8 pb-5 lg:flex-row lg:items-center lg:justify-between">
                   <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setForNowOnly((prev) => !prev);
+                        setActiveCategory('all');
+                      }}
+                      className={`shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                        forNowOnly
+                          ? 'bg-gold-cta text-[#12110E]'
+                          : 'border border-[#E0BA6F]/35 bg-[#191712] text-[#E0BA6F] hover:border-[#E0BA6F]'
+                      }`}
+                    >
+                      {contextMeta.greetingLine} · {contextMeta.seasonLabel}
+                    </button>
                     {CATEGORIES.map((cat) => (
                       <button
                         key={cat.id}
                         type="button"
-                        onClick={() => setActiveCategory(cat.id)}
+                        onClick={() => {
+                          setActiveCategory(cat.id);
+                          setForNowOnly(false);
+                        }}
                         className={`shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                          activeCategory === cat.id
+                          !forNowOnly && activeCategory === cat.id
                             ? 'bg-[#E0BA6F] text-[#12110E]'
                             : 'border border-white/10 bg-[#141412] text-[#C8C4BA] hover:border-[#E0BA6F]/40 hover:text-white'
                         }`}
@@ -683,24 +664,33 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Count */}
-                <div className="mt-4 flex items-center justify-between text-xs text-[#A3A097]">
+                {/* Count & Language Breakdown */}
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-[#A3A097]">
                   <span className="tabular-nums">
-                    Showing {filteredTemplates.length} {filteredTemplates.length === 1 ? 'template' : 'templates'}
+                    Showing {visibleTemplates.length} of {filteredTemplates.length.toLocaleString()}{' '}
+                    {filteredTemplates.length === 1 ? 'template' : 'templates'}
                   </span>
-                  {(activeCategory !== 'all' || activeLanguage !== 'all' || searchQuery) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveCategory('all');
-                        setActiveLanguage('all');
-                        setSearchQuery('');
-                      }}
-                      className="cursor-pointer font-semibold text-[#E0BA6F] hover:underline"
-                    >
-                      Clear filters
-                    </button>
-                  )}
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="hidden tabular-nums sm:inline">
+                      हिन्दी {TEMPLATE_COUNTS_BY_LANGUAGE.hindi} · English{' '}
+                      {TEMPLATE_COUNTS_BY_LANGUAGE.english} · Hinglish{' '}
+                      {TEMPLATE_COUNTS_BY_LANGUAGE.hinglish} ({hindiEnglishPct}% Hindi &amp; English)
+                    </span>
+                    {(activeCategory !== 'all' || activeLanguage !== 'all' || searchQuery || forNowOnly) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveCategory('all');
+                          setActiveLanguage('all');
+                          setSearchQuery('');
+                          setForNowOnly(false);
+                        }}
+                        className="cursor-pointer font-semibold text-[#E0BA6F] hover:underline"
+                      >
+                        Clear filters
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {filteredTemplates.length === 0 ? (
@@ -724,8 +714,9 @@ export default function App() {
                     </button>
                   </div>
                 ) : (
-                  <div className="mt-6 grid grid-cols-1 gap-x-6 gap-y-9 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                    {filteredTemplates.map((template) => {
+                  <>
+                    <div className="mt-6 grid grid-cols-1 gap-x-6 gap-y-9 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                      {visibleTemplates.map((template) => {
                       const isBookmarked = savedFrames.some(
                         (s) => s.templateId === template.id && s.lines === template.lines
                       );
@@ -789,8 +780,24 @@ export default function App() {
                           </div>
                         </article>
                       );
-                    })}
-                  </div>
+                      })}
+                    </div>
+
+                    {visibleCount < filteredTemplates.length && (
+                      <div className="mt-10 flex flex-col items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setVisibleCount((prev) => prev + 24)}
+                          className="bg-gold-cta cursor-pointer rounded-full px-8 py-3 text-sm font-bold text-[#12110E] transition-opacity hover:opacity-92"
+                        >
+                          Load More Templates ({(filteredTemplates.length - visibleCount).toLocaleString()} left)
+                        </button>
+                        <span className="text-xs text-[#A3A097] tabular-nums">
+                          {visibleTemplates.length} of {filteredTemplates.length.toLocaleString()} loaded
+                        </span>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
 
@@ -860,27 +867,30 @@ export default function App() {
             <h2 className="font-display text-3xl font-bold tracking-tight text-[#F7F5F0] sm:text-4xl">
               A template for every moment
             </h2>
-            <p className="text-sm text-[#A3A097]">
-              {user ? 'Pick a category to open templates' : 'Sign in to unlock & edit any category'}
+            <p className="text-sm text-[#A3A097] tabular-nums">
+              {TEMPLATES.length.toLocaleString()}+ designs · {hindiEnglishPct}% Hindi &amp; English
             </p>
           </div>
 
           <div className="mt-8 grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-6">
-            {SHOWCASE_CATEGORIES.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => handleCategoryClick(cat.id)}
-                className="group flex cursor-pointer flex-col items-start rounded-2xl border border-white/8 bg-[#161614] p-5 text-left transition-all duration-150 hover:border-[#E0BA6F]/55 hover:bg-[#1D1C18]"
-              >
-                <span className="font-display text-[15px] font-bold text-[#F7F5F0] group-hover:text-[#E0BA6F]">
-                  {cat.label}
-                </span>
-                <span className="mt-1.5 text-xs text-[#A3A097] tabular-nums">
-                  {cat.countLabel}
-                </span>
-              </button>
-            ))}
+            {SHOWCASE_CATEGORIES.map((cat) => {
+              const realCount = TEMPLATE_COUNTS_BY_CATEGORY[cat.id] || 0;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => handleCategoryClick(cat.id)}
+                  className="group flex cursor-pointer flex-col items-start rounded-2xl border border-white/8 bg-[#161614] p-5 text-left transition-all duration-150 hover:border-[#E0BA6F]/55 hover:bg-[#1D1C18]"
+                >
+                  <span className="font-display text-[15px] font-bold text-[#F7F5F0] group-hover:text-[#E0BA6F]">
+                    {cat.label}
+                  </span>
+                  <span className="mt-1.5 text-xs text-[#A3A097] tabular-nums">
+                    {realCount} designs
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
           {/* Language Selector Row */}

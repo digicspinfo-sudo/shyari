@@ -56,23 +56,51 @@
 }
 
 .text-gold-gradient {
-  background: linear-gradient(135deg, #F5DFAC 0%, #E0BA6F 52%, #C99846 100%);
+  background: linear-gradient(135deg, #F6E2B3 0%, #E0BA6F 52%, #C99846 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
 .bg-gold-cta {
-  background: linear-gradient(135deg, #F0D493 0%, #E0B566 55%, #CE9C48 100%);
+  background: linear-gradient(135deg, #F1D79A 0%, #E0B566 55%, #CE9C48 100%);
 }
 
 .hero-glow {
   background: radial-gradient(
-    ellipse 55% 55% at 50% 50%,
-    rgba(224, 186, 111, 0.14) 0%,
-    rgba(224, 186, 111, 0.04) 48%,
-    rgba(10, 10, 9, 0) 75%
+    ellipse 58% 58% at 50% 50%,
+    rgba(224, 186, 111, 0.16) 0%,
+    rgba(224, 186, 111, 0.05) 46%,
+    rgba(10, 10, 9, 0) 76%
   );
+}
+
+@keyframes gentle-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes fade-up-soft {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up-soft 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-hero-glow {
+  animation: gentle-float 7s ease-in-out infinite;
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -89,6 +117,7 @@
   }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }
