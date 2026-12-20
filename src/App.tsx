@@ -13,6 +13,8 @@ import {
   Share2,
   Trash2,
   UserRound,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AuthModal } from './components/AuthModal';
@@ -32,10 +34,12 @@ import {
   TEMPLATES,
   TEMPLATE_COUNTS_BY_CATEGORY,
   TEMPLATE_COUNTS_BY_LANGUAGE,
+  THEME_FILTERS,
   getBackgroundById,
   getCategoryLabel,
   getLanguageLabel,
 } from './data/templates';
+import { getDefaultTrackForTemplate } from './data/soundTracks';
 import {
   AuthUser,
   CategoryId,
@@ -43,8 +47,10 @@ import {
   SavedFrame,
   StudioConfig,
   TemplateItem,
+  TemplateTheme,
   UserProfile,
 } from './types';
+import { audioEngine } from './utils/audioEngine';
 import { exportCanvasAsPngBlob, slugifyFilename } from './utils/canvasRenderer';
 import { getHeroDeckTemplates, getTimeAndSeasonContext } from './utils/timeSeason';
 import {
@@ -74,6 +80,7 @@ function templateToStudioConfig(
     title: template.title,
     category: template.category,
     language: template.language,
+    theme: template.theme,
     lines: template.lines,
     attribution: template.attribution,
     kicker: template.kicker,
@@ -152,10 +159,12 @@ export default function App() {
   });
 
   const [activeCategory, setActiveCategory] = useState<CategoryId>('all');
+  const [activeTheme, setActiveTheme] = useState<TemplateTheme | null>(null);
   const [activeLanguage, setActiveLanguage] = useState<LanguageId>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [forNowOnly, setForNowOnly] = useState(false);
   const [visibleCount, setVisibleCount] = useState(24);
+  const [browseMuted, setBrowseMuted] = useState(true);
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -171,7 +180,7 @@ export default function App() {
 
   useEffect(() => {
     setVisibleCount(24);
-  }, [activeCategory, activeLanguage, searchQuery, forNowOnly]);
+  }, [activeCategory, activeTheme, activeLanguage, searchQuery, forNowOnly]);
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authInitialMode, setAuthInitialMode] = useState<'login' | 'signup'>('login');
@@ -281,6 +290,8 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    audioEngine.stopAll();
+    setBrowseMuted(true);
     logoutLocalAccount();
     setUser(null);
     setStudioOpen(false);
@@ -293,8 +304,22 @@ export default function App() {
     if (!requireLogin({ type: 'open-studio' }, 'Sign in to access the full ShayariFrame Studio in your browser.')) {
       return;
     }
+    if (profile.mode === 'personal') {
+      scrollToWorkspace();
+      notify('Personal mode uses ready-made templates. Switch to Business mode to edit custom frames.');
+      return;
+    }
     setStudioConfig(blankStudioConfig(profile));
     setStudioOpen(true);
+  };
+
+  const handleToggleBrowseSound = () => {
+    const nextMuted = !browseMuted;
+    setBrowseMuted(nextMuted);
+    const cat = activeCategory === 'all' ? 'devotion' : activeCategory;
+    const track = getDefaultTrackForTemplate(cat, activeTheme ?? undefined);
+    audioEngine.setMuted(nextMuted, track);
+    notify(nextMuted ? 'Sound muted.' : `Playing: ${track.title}`);
   };
 
   const handleCategoryClick = (categoryId: CategoryId) => {
@@ -350,6 +375,8 @@ export default function App() {
     ) {
       return;
     }
+    setBrowseMuted(true);
+    audioEngine.stopAll();
     setStudioConfig(templateToStudioConfig(template, profile));
     setStudioOpen(true);
   };
@@ -419,6 +446,7 @@ export default function App() {
     const q = searchQuery.trim().toLowerCase();
     const list = TEMPLATES.filter((t) => {
       if (forNowOnly && !contextMeta.priorityCategories.includes(t.category)) return false;
+      if (activeTheme && t.theme !== activeTheme) return false;
       if (activeCategory !== 'all' && t.category !== activeCategory) return false;
       if (activeLanguage !== 'all' && t.language !== activeLanguage) return false;
       if (!q) return true;
@@ -426,7 +454,8 @@ export default function App() {
         t.title.toLowerCase().includes(q) ||
         t.lines.toLowerCase().includes(q) ||
         t.kicker.toLowerCase().includes(q) ||
-        t.category.toLowerCase().includes(q)
+        t.category.toLowerCase().includes(q) ||
+        (t.theme && t.theme.toLowerCase().includes(q))
       );
     });
     if (forNowOnly) {
@@ -437,7 +466,7 @@ export default function App() {
       );
     }
     return list;
-  }, [activeCategory, activeLanguage, searchQuery, forNowOnly, contextMeta]);
+  }, [activeCategory, activeTheme, activeLanguage, searchQuery, forNowOnly, contextMeta]);
 
   const visibleTemplates = useMemo(
     () => filteredTemplates.slice(0, visibleCount),
@@ -563,15 +592,40 @@ export default function App() {
                 <div className="flex flex-wrap items-center gap-2.5">
                   <button
                     type="button"
-                    onClick={() => {
-                      setStudioConfig(blankStudioConfig(profile));
-                      setStudioOpen(true);
-                    }}
-                    className="bg-gold-cta inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-bold text-[#12110E] hover:opacity-92"
+                    onClick={handleToggleBrowseSound}
+                    className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border px-3.5 py-2.5 text-sm font-semibold transition-colors ${
+                      browseMuted
+                        ? 'border-[#E9C67B]/35 bg-[#1A1916] text-[#F4DA9E] hover:border-[#E9C67B]'
+                        : 'border-[#E9C67B] bg-[#E9C67B] text-[#12110E]'
+                    }`}
                   >
-                    <Plus className="h-4 w-4" />
-                    Create Custom Frame
+                    {browseMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+                    {browseMuted ? 'Sound Muted' : 'Sound On'}
                   </button>
+                  {profile.mode === 'business' ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStudioConfig(blankStudioConfig(profile));
+                        setStudioOpen(true);
+                      }}
+                      className="bg-gold-cta inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-bold text-[#12110E] hover:opacity-92"
+                    >
+                      <Plus className="h-4 w-4" />
+                      Create Custom Frame
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        notify('Personal mode uses ready-made templates only. Switch to Business mode below to edit.')
+                      }
+                      className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/14 bg-[#1A1916] px-3.5 py-2.5 text-sm font-medium text-[#C4C0B6]"
+                    >
+                      <Lock className="h-3.5 w-3.5 text-[#E9C67B]" />
+                      Ready-made Only
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={handleLogout}
@@ -594,7 +648,9 @@ export default function App() {
                       Ready-made templates
                     </h3>
                     <p className="mt-1 text-sm text-[#C4C0B6]">
-                      Click any card to edit text, switch aspect ratio, and export 1080p PNG.
+                      {profile.mode === 'business'
+                        ? 'Click any card to edit text, customize design, play matching sound, and export 1080p PNG.'
+                        : 'Ready-made mode: click any card to apply your name & photo, pick devotional/festival sound, and download PNG.'}
                     </p>
                   </div>
                   <div className="relative w-full md:w-72">
@@ -618,6 +674,7 @@ export default function App() {
                       onClick={() => {
                         setForNowOnly((prev) => !prev);
                         setActiveCategory('all');
+                        setActiveTheme(null);
                       }}
                       className={`shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                         forNowOnly
@@ -633,6 +690,7 @@ export default function App() {
                         type="button"
                         onClick={() => {
                           setActiveCategory(cat.id);
+                          setActiveTheme(null);
                           setForNowOnly(false);
                         }}
                         className={`shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
@@ -664,6 +722,34 @@ export default function App() {
                   </div>
                 </div>
 
+                {/* Bhakti, Bhagwan, Christmas & Festival Quick Filter Chips */}
+                <div className="no-scrollbar mt-3 flex items-center gap-1.5 overflow-x-auto pb-1">
+                  <span className="shrink-0 pr-1 text-[11px] font-semibold tracking-wider text-[#E9C67B]">
+                    BHAKTI &amp; FESTIVALS:
+                  </span>
+                  {THEME_FILTERS.map((tf) => {
+                    const active = activeTheme === tf.id;
+                    return (
+                      <button
+                        key={tf.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveTheme(active ? null : tf.id);
+                          setActiveCategory('all');
+                          setForNowOnly(false);
+                        }}
+                        className={`shrink-0 cursor-pointer whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                          active
+                            ? 'border-[#E9C67B] bg-[#E9C67B] text-[#12110E] font-bold'
+                            : 'border-white/12 bg-[#161512] text-[#D8D4CB] hover:border-[#E9C67B]/50 hover:text-white'
+                        }`}
+                      >
+                        {tf.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
                 {/* Count & Language Breakdown */}
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-[#C4C0B6]">
                   <span className="tabular-nums">
@@ -676,11 +762,16 @@ export default function App() {
                       {TEMPLATE_COUNTS_BY_LANGUAGE.english} · Hinglish{' '}
                       {TEMPLATE_COUNTS_BY_LANGUAGE.hinglish} ({hindiEnglishPct}% Hindi &amp; English)
                     </span>
-                    {(activeCategory !== 'all' || activeLanguage !== 'all' || searchQuery || forNowOnly) && (
+                    {(activeCategory !== 'all' ||
+                      activeTheme !== null ||
+                      activeLanguage !== 'all' ||
+                      searchQuery ||
+                      forNowOnly) && (
                       <button
                         type="button"
                         onClick={() => {
                           setActiveCategory('all');
+                          setActiveTheme(null);
                           setActiveLanguage('all');
                           setSearchQuery('');
                           setForNowOnly(false);
@@ -699,19 +790,37 @@ export default function App() {
                       No matching templates found
                     </p>
                     <p className="mt-2 text-sm text-[#C4C0B6]">
-                      Try another category or start a blank card with your own lines.
+                      {profile.mode === 'business'
+                        ? 'Try another category or start a blank card with your own lines.'
+                        : 'Try another category or clear filters to browse all ready-made templates.'}
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setStudioConfig(blankStudioConfig(profile));
-                        setStudioOpen(true);
-                      }}
-                      className="bg-gold-cta mt-5 inline-flex cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold text-[#12110E]"
-                    >
-                      <Plus className="h-4 w-4" />
-                      Create Custom Frame
-                    </button>
+                    {profile.mode === 'business' ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStudioConfig(blankStudioConfig(profile));
+                          setStudioOpen(true);
+                        }}
+                        className="bg-gold-cta mt-5 inline-flex cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold text-[#12110E]"
+                      >
+                        <Plus className="h-4 w-4" />
+                        Create Custom Frame
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveCategory('all');
+                          setActiveTheme(null);
+                          setActiveLanguage('all');
+                          setSearchQuery('');
+                          setForNowOnly(false);
+                        }}
+                        className="bg-gold-cta mt-5 inline-flex cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold text-[#12110E]"
+                      >
+                        Show All Ready-made Templates
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <>

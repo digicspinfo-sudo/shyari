@@ -2,14 +2,25 @@ import {
   AlignCenter,
   AlignLeft,
   Bookmark,
+  Building2,
   Check,
   Copy,
   Download,
   ImagePlus,
+  Lock,
+  Music2,
   Share2,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
-import { ChangeEvent, useEffect, useRef, useState } from 'react';
+import { ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  HANUMAN_SONGS,
+  SoundTrack,
+  getDefaultTrackForTemplate,
+  getSuggestedTracks,
+} from '../data/soundTracks';
 import { ACCENT_SWATCHES, BACKGROUNDS, FRAME_STYLES } from '../data/templates';
 import {
   AspectRatioId,
@@ -18,6 +29,7 @@ import {
   StudioConfig,
   UserProfile,
 } from '../types';
+import { audioEngine } from '../utils/audioEngine';
 import {
   exportCanvasAsPngBlob,
   getCanvasDimensions,
@@ -25,6 +37,7 @@ import {
   slugifyFilename,
 } from '../utils/canvasRenderer';
 import { readImageFileAsDataUrl } from '../utils/storage';
+import { SoundControlBar } from './SoundControlBar';
 
 interface StudioModalProps {
   isOpen: boolean;
@@ -57,21 +70,55 @@ export function StudioModal({
 }: StudioModalProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const bgUploadRef = useRef<HTMLInputElement>(null);
-  const [activeTab, setActiveTab] = useState<'text' | 'design' | 'identity'>('text');
+  const effectiveMode: ProfileMode = config.modeOverride ?? profile.mode;
+  const canEditTemplate = effectiveMode === 'business';
+
+  const [activeTab, setActiveTab] = useState<'text' | 'design' | 'sound' | 'identity'>(
+    canEditTemplate ? 'text' : 'sound'
+  );
   const [exporting, setExporting] = useState(false);
   const [copiedText, setCopiedText] = useState(false);
 
-  const dims = getCanvasDimensions(config.aspectRatio);
-  const effectiveMode: ProfileMode = config.modeOverride ?? profile.mode;
+  // Sound state — strictly MUTED by default until user clicks Unmute!
+  const [isMuted, setIsMuted] = useState(true);
+  const [volume, setVolume] = useState(0.55);
+  const [selectedTrack, setSelectedTrack] = useState<SoundTrack>(() =>
+    getDefaultTrackForTemplate(config.category, config.theme)
+  );
 
+  const dims = getCanvasDimensions(config.aspectRatio);
+  const suggestedTracks = useMemo(
+    () => getSuggestedTracks(config.category, config.theme),
+    [config.category, config.theme]
+  );
+  const isHanumanContext = config.theme === 'hanuman';
+
+  // Sync default matching sound whenever a new template is opened, while keeping default muted
   useEffect(() => {
     if (!isOpen) return;
+    const defaultTrack = getDefaultTrackForTemplate(config.category, config.theme);
+    setSelectedTrack(defaultTrack);
+    setIsMuted(true);
+    audioEngine.setMuted(true, defaultTrack);
+    setActiveTab((config.modeOverride ?? profile.mode) === 'business' ? 'text' : 'sound');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, config.templateId]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      audioEngine.stopAll();
+      return;
+    }
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        audioEngine.stopAll();
+        onClose();
+      }
     };
     window.addEventListener('keydown', handleKey);
     document.body.style.overflow = 'hidden';
     return () => {
+      audioEngine.stopAll();
       window.removeEventListener('keydown', handleKey);
       document.body.style.overflow = '';
     };
@@ -83,6 +130,35 @@ export function StudioModal({
   }, [isOpen, config, profile]);
 
   if (!isOpen) return null;
+
+  const handleToggleMute = () => {
+    const nextMuted = !isMuted;
+    setIsMuted(nextMuted);
+    audioEngine.setMuted(nextMuted, selectedTrack);
+    onNotify(nextMuted ? 'Sound muted.' : `Playing: ${selectedTrack.title}`);
+  };
+
+  const handleSelectTrack = (track: SoundTrack) => {
+    setSelectedTrack(track);
+    if (!isMuted) {
+      audioEngine.playTrack(track);
+      onNotify(`Now playing: ${track.title}`);
+    } else {
+      audioEngine.setMuted(true, track);
+      onNotify(`Selected: ${track.title} (tap Unmute to listen)`);
+    }
+  };
+
+  const handleVolumeChange = (nextVol: number) => {
+    setVolume(nextVol);
+    audioEngine.setVolume(nextVol);
+  };
+
+  const handleSwitchToBusiness = () => {
+    onChange({ ...config, modeOverride: 'business', frameStyle: 'business-strip' });
+    onProfileChange({ ...profile, mode: 'business', defaultFrameStyle: 'business-strip' });
+    onNotify('Business mode enabled — full template editing unlocked.');
+  };
 
   const handleDownload = async () => {
     setExporting(true);
@@ -252,13 +328,24 @@ export function StudioModal({
             </div>
           </div>
 
-          <div className="flex min-h-[240px] flex-1 items-center justify-center overflow-auto px-4 py-4 sm:min-h-[290px] sm:p-8">
+          <div className="flex min-h-[220px] flex-1 items-center justify-center overflow-auto px-4 py-4 sm:min-h-[270px] sm:p-6">
             <canvas
               ref={canvasRef}
-              className="max-h-[38vh] w-auto max-w-full rounded-xl shadow-[0_24px_60px_rgba(0,0,0,0.7)] sm:max-h-[50vh] lg:max-h-[64vh]"
+              className="max-h-[36vh] w-auto max-w-full rounded-xl shadow-[0_24px_60px_rgba(0,0,0,0.7)] sm:max-h-[46vh] lg:max-h-[58vh]"
               aria-label="Live personalized ShayariFrame preview"
             />
           </div>
+
+          <SoundControlBar
+            track={selectedTrack}
+            suggestedTracks={suggestedTracks}
+            isMuted={isMuted}
+            volume={volume}
+            isHanumanContext={isHanumanContext}
+            onToggleMute={handleToggleMute}
+            onSelectTrack={handleSelectTrack}
+            onVolumeChange={handleVolumeChange}
+          />
 
           <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-white/10 bg-[#141412] px-4 py-3 sm:px-5 sm:py-3.5">
             <div className="flex flex-wrap items-center gap-2">
@@ -315,33 +402,41 @@ export function StudioModal({
         </div>
 
         {/* Right: Controls Sidebar */}
-        <aside className="flex w-full shrink-0 flex-col border-t border-white/8 bg-[#141412] lg:w-[370px] lg:border-t-0 lg:border-l">
-          <div className="flex items-center justify-between border-b border-white/8 px-5 py-3">
+        <aside className="flex w-full shrink-0 flex-col border-t border-white/8 bg-[#141412] lg:w-[375px] lg:border-t-0 lg:border-l">
+          <div className="flex items-center justify-between border-b border-white/8 px-4 py-3">
             <div className="flex items-center gap-1 rounded-lg bg-[#0B0B0A] p-1">
               {(
                 [
+                  { id: 'sound', label: 'Sound' },
+                  { id: 'identity', label: 'Identity' },
                   { id: 'text', label: 'Text' },
                   { id: 'design', label: 'Design' },
-                  { id: 'identity', label: 'Identity' },
                 ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`cursor-pointer whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition-colors duration-150 ${
-                    activeTab === tab.id
-                      ? 'bg-[#E0BA6F] text-[#12110E]'
-                      : 'text-[#C4C0B6] hover:text-[#F7F5F0]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+              ).map((tab) => {
+                const locked = !canEditTemplate && (tab.id === 'text' || tab.id === 'design');
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors duration-150 ${
+                      activeTab === tab.id
+                        ? 'bg-[#E0BA6F] text-[#12110E]'
+                        : 'text-[#C4C0B6] hover:text-[#F7F5F0]'
+                    }`}
+                  >
+                    {locked && <Lock className="h-3 w-3 opacity-80" />}
+                    {tab.label}
+                  </button>
+                );
+              })}
             </div>
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => {
+                audioEngine.stopAll();
+                onClose();
+              }}
               className="hidden h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-white/12 text-[#C4C0B6] hover:bg-white/5 hover:text-white lg:inline-flex"
               aria-label="Close studio"
             >
@@ -350,7 +445,141 @@ export function StudioModal({
           </div>
 
           <div className="flex-1 overflow-y-auto px-5 py-5">
-            {activeTab === 'text' && (
+            {activeTab === 'sound' && (
+              <div className="space-y-4">
+                <div className="rounded-xl border border-[#E9C67B]/25 bg-[#1B1914] p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Music2 className="h-4 w-4 text-[#E9C67B]" />
+                      <span className="text-xs font-bold text-[#F4DA9E]">Template Sound</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleToggleMute}
+                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold ${
+                        isMuted
+                          ? 'border border-[#E9C67B]/50 bg-[#0B0B0A] text-[#F4DA9E]'
+                          : 'bg-[#E9C67B] text-[#12110E]'
+                      }`}
+                    >
+                      {isMuted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+                      {isMuted ? 'Unmute Sound' : 'Mute'}
+                    </button>
+                  </div>
+                  <p className="mt-2 text-xs font-semibold text-white">{selectedTrack.title}</p>
+                  <p className="mt-0.5 text-[11px] text-[#C4C0B6]">
+                    {isMuted
+                      ? 'By default sound is muted. Click Unmute to play matching devotional/festival music.'
+                      : selectedTrack.subtitle}
+                  </p>
+                  <div className="mt-3 flex items-center gap-2.5">
+                    <span className="text-[11px] text-[#C4C0B6]">Volume</span>
+                    <input
+                      type="range"
+                      min={0.05}
+                      max={1}
+                      step={0.05}
+                      value={volume}
+                      onChange={(e) => handleVolumeChange(parseFloat(e.target.value))}
+                      className="flex-1 accent-[#E9C67B]"
+                    />
+                    <span className="w-8 text-right font-mono text-[11px] text-[#E9C67B] tabular-nums">
+                      {Math.round(volume * 100)}%
+                    </span>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-xs font-semibold text-[#F7F5F0]">
+                      {isHanumanContext ? 'Hanuman Ji — 20 Bhakti Songs' : 'Recommended Sounds'}
+                    </span>
+                    <span className="text-[11px] text-[#C4C0B6]">{suggestedTracks.length} tracks</span>
+                  </div>
+                  <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
+                    {suggestedTracks.map((song) => {
+                      const active = song.id === selectedTrack.id;
+                      return (
+                        <button
+                          key={song.id}
+                          type="button"
+                          onClick={() => handleSelectTrack(song)}
+                          className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-colors ${
+                            active
+                              ? 'border-[#E9C67B] bg-[#E9C67B]/14 text-white'
+                              : 'border-white/8 bg-[#0B0B0A] text-[#D6D2C9] hover:border-white/25'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-semibold">{song.title}</div>
+                            <div className="truncate text-[10px] text-[#C4C0B6]">{song.subtitle}</div>
+                          </div>
+                          {active && (
+                            <span className="shrink-0 text-[10px] font-bold text-[#E9C67B]">
+                              {isMuted ? 'Ready' : 'On'}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {!isHanumanContext && (
+                  <div className="border-t border-white/8 pt-3">
+                    <span className="mb-2 block text-xs font-semibold text-[#F4DA9E]">
+                      Hanuman Ji Bhakti Playlist (20 Songs)
+                    </span>
+                    <div className="max-h-48 space-y-1.5 overflow-y-auto pr-1">
+                      {HANUMAN_SONGS.map((song) => {
+                        const active = song.id === selectedTrack.id;
+                        return (
+                          <button
+                            key={song.id}
+                            type="button"
+                            onClick={() => handleSelectTrack(song)}
+                            className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-left transition-colors ${
+                              active
+                                ? 'border-[#E9C67B] bg-[#E9C67B]/14 text-white'
+                                : 'border-white/8 bg-[#0B0B0A] text-[#D6D2C9] hover:border-white/25'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="truncate text-xs font-medium">{song.title}</div>
+                              <div className="truncate text-[10px] text-[#C4C0B6]">{song.subtitle}</div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeTab === 'text' && !canEditTemplate && (
+              <div className="space-y-4 rounded-xl border border-[#E9C67B]/30 bg-[#1B1914] p-5 text-center">
+                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[#E9C67B]/15 text-[#E9C67B]">
+                  <Lock className="h-5 w-5" />
+                </div>
+                <h4 className="font-display text-base font-bold text-white">
+                  Editing is for Business accounts only
+                </h4>
+                <p className="text-xs leading-relaxed text-[#C4C0B6]">
+                  Personal accounts can use all ready-made templates directly with their own Name, Photo, and Sound — template text cannot be changed.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleSwitchToBusiness}
+                  className="bg-gold-cta inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-xs font-bold text-[#12110E] hover:opacity-92"
+                >
+                  <Building2 className="h-4 w-4" />
+                  Switch to Business Mode to Edit
+                </button>
+              </div>
+            )}
+
+            {activeTab === 'text' && canEditTemplate && (
               <div className="space-y-5">
                 <div>
                   <span className="mb-2 block text-xs font-medium text-[#C8C4BA]">Canvas Size</span>
@@ -494,7 +723,29 @@ export function StudioModal({
               </div>
             )}
 
-            {activeTab === 'design' && (
+            {activeTab === 'design' && !canEditTemplate && (
+              <div className="space-y-4 rounded-xl border border-[#E9C67B]/30 bg-[#1B1914] p-5 text-center">
+                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[#E9C67B]/15 text-[#E9C67B]">
+                  <Lock className="h-5 w-5" />
+                </div>
+                <h4 className="font-display text-base font-bold text-white">
+                  Design edits are locked for Personal mode
+                </h4>
+                <p className="text-xs leading-relaxed text-[#C4C0B6]">
+                  Personal accounts use ready-made designs as-is. Switch to Business mode to customize background, frame layout, colors, and upload your own photo.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleSwitchToBusiness}
+                  className="bg-gold-cta inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-xs font-bold text-[#12110E] hover:opacity-92"
+                >
+                  <Building2 className="h-4 w-4" />
+                  Switch to Business Mode to Edit
+                </button>
+              </div>
+            )}
+
+            {activeTab === 'design' && canEditTemplate && (
               <div className="space-y-5">
                 <div>
                   <span className="mb-2 block text-xs font-medium text-[#C8C4BA]">Frame Style</span>

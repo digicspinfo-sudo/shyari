@@ -30,6 +30,21 @@ export type FontStyleId = 'serif' | 'sans';
 
 export type ProfileMode = 'personal' | 'business';
 
+export type TemplateTheme =
+  | 'hanuman'
+  | 'shiva'
+  | 'ram'
+  | 'krishna'
+  | 'ganesh'
+  | 'durga'
+  | 'sai'
+  | 'christmas'
+  | 'new-year'
+  | 'diwali'
+  | 'holi'
+  | 'eid'
+  | 'festival';
+
 export interface AuthUser {
   id: string;
   name: string;
@@ -67,6 +82,7 @@ export interface TemplateItem {
   title: string;
   category: Exclude<CategoryId, 'all'>;
   language: Exclude<LanguageId, 'all'>;
+  theme?: TemplateTheme;
   lines: string;
   attribution: string;
   kicker: string;
@@ -83,6 +99,7 @@ export interface StudioConfig {
   title: string;
   category: Exclude<CategoryId, 'all'>;
   language: Exclude<LanguageId, 'all'>;
+  theme?: TemplateTheme;
   lines: string;
   attribution: string;
   kicker: string;

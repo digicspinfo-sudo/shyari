@@ -1,4 +1,13 @@
-import { BackgroundPreset, CategoryId, FrameStyleId, LanguageId, TemplateItem, UserProfile } from '../types';
+import {
+  BackgroundPreset,
+  CategoryId,
+  FrameStyleId,
+  LanguageId,
+  TemplateItem,
+  TemplateTheme,
+  UserProfile,
+} from '../types';
+import { BHAKTI_CHRISTMAS_TEMPLATES } from './bhaktiChristmasTemplates';
 import { generateExtraHindiTemplates } from './hindiTemplatesExtra';
 import { generateTemplateLibrary } from './templateLibrary';
 
@@ -41,6 +50,22 @@ export const LANGUAGES: { id: LanguageId; label: string }[] = [
   { id: 'english', label: 'English' },
   { id: 'hinglish', label: 'Hinglish' },
   { id: 'hindi', label: 'हिन्दी' },
+];
+
+export const THEME_FILTERS: { id: TemplateTheme; label: string }[] = [
+  { id: 'hanuman', label: 'Hanuman Ji' },
+  { id: 'shiva', label: 'Mahadev' },
+  { id: 'ram', label: 'Shri Ram' },
+  { id: 'krishna', label: 'Krishna Ji' },
+  { id: 'ganesh', label: 'Ganesh Ji' },
+  { id: 'durga', label: 'Maa Durga' },
+  { id: 'sai', label: 'Sai Baba' },
+  { id: 'christmas', label: 'Christmas' },
+  { id: 'new-year', label: 'New Year' },
+  { id: 'diwali', label: 'Diwali' },
+  { id: 'holi', label: 'Holi' },
+  { id: 'eid', label: 'Eid' },
+  { id: 'festival', label: 'Festivals' },
 ];
 
 export const FRAME_STYLES: { id: FrameStyleId; label: string; description: string }[] = [
@@ -105,6 +130,24 @@ export const BACKGROUNDS: BackgroundPreset[] = [
     defaultTextColor: '#FFFFFF',
     defaultAccent: '#E6C6A8',
     defaultScrim: 0.36,
+  },
+  {
+    id: 'img-hanuman-bhakti',
+    label: 'Hanuman Temple Glow',
+    type: 'image',
+    imageUrl: '/src/assets/images/bg_hanuman_bhakti_1797736696425.jpg',
+    defaultTextColor: '#FFFFFF',
+    defaultAccent: '#F5C975',
+    defaultScrim: 0.48,
+  },
+  {
+    id: 'img-christmas-glow',
+    label: 'Christmas Fairy Lights',
+    type: 'image',
+    imageUrl: '/src/assets/images/bg_christmas_glow_1797736697508.jpg',
+    defaultTextColor: '#FFFFFF',
+    defaultAccent: '#F5C975',
+    defaultScrim: 0.42,
   },
   {
     id: 'grad-ink-midnight',
@@ -205,6 +248,42 @@ export const BACKGROUNDS: BackgroundPreset[] = [
     defaultTextColor: '#F4F6F8',
     defaultAccent: '#E0BA6F',
     defaultScrim: 0.1,
+  },
+  {
+    id: 'grad-hanuman-sindoor',
+    label: 'Sindoor Gold',
+    type: 'gradient',
+    gradientStops: ['#4A120A', '#8C270D', '#290905'],
+    defaultTextColor: '#FFF7E8',
+    defaultAccent: '#F5C975',
+    defaultScrim: 0.16,
+  },
+  {
+    id: 'grad-shiva-kailash',
+    label: 'Kailash Mist',
+    type: 'gradient',
+    gradientStops: ['#0F1B2B', '#203854', '#09101A'],
+    defaultTextColor: '#F4F8FC',
+    defaultAccent: '#E0BA6F',
+    defaultScrim: 0.14,
+  },
+  {
+    id: 'grad-krishna-peacock',
+    label: 'Peacock Night',
+    type: 'gradient',
+    gradientStops: ['#09212E', '#124659', '#05151E'],
+    defaultTextColor: '#F3FAFC',
+    defaultAccent: '#F0CA7A',
+    defaultScrim: 0.14,
+  },
+  {
+    id: 'grad-christmas-crimson',
+    label: 'Christmas Velvet',
+    type: 'gradient',
+    gradientStops: ['#3A0D12', '#173A26', '#180608'],
+    defaultTextColor: '#FFF8F0',
+    defaultAccent: '#F5C975',
+    defaultScrim: 0.14,
   },
 ];
 
@@ -548,6 +627,7 @@ const FEATURED_TEMPLATES: TemplateItem[] = [
 ];
 
 export const TEMPLATES: TemplateItem[] = [
+  ...BHAKTI_CHRISTMAS_TEMPLATES,
   ...FEATURED_TEMPLATES,
   ...generateExtraHindiTemplates(),
   ...generateTemplateLibrary(),

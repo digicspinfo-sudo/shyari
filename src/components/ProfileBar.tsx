@@ -92,6 +92,11 @@ export function ProfileBar({ profile, onChange, onNotify }: ProfileBarProps) {
               Business
             </button>
           </div>
+          <p className="mt-2 text-xs text-[#C4C0B6]">
+            {isBusiness
+              ? 'Business mode: full text, background, and design editing unlocked.'
+              : 'Personal mode: ready-made templates only with your name & photo.'}
+          </p>
         </div>
 
         {/* Inputs */}
